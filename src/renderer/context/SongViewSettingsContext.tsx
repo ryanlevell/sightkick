@@ -27,6 +27,8 @@ interface SongViewSettingsValue {
   setStemDirection: (d: StemDirection) => void;
   hitOffsetMs: number;
   setHitOffsetMs: (ms: number) => void;
+  autoPlayPerform: boolean;
+  setAutoPlayPerform: (v: boolean) => void;
 }
 
 const SongViewSettingsContext = createContext<SongViewSettingsValue | null>(
@@ -65,6 +67,10 @@ export function SongViewSettingsProvider({
     'settings.hitOffsetMs',
     0,
   );
+  const [autoPlayPerform, setAutoPlayPerform] = usePersisted(
+    'settings.autoPlayPerform',
+    true,
+  );
 
   useEffect(() => {
     if (!PLAYHEAD_STYLES.includes(playheadStyle)) {
@@ -92,6 +98,8 @@ export function SongViewSettingsProvider({
       setStemDirection,
       hitOffsetMs,
       setHitOffsetMs,
+      autoPlayPerform,
+      setAutoPlayPerform,
     }),
     [
       playheadStyle,
@@ -112,6 +120,8 @@ export function SongViewSettingsProvider({
       setStemDirection,
       hitOffsetMs,
       setHitOffsetMs,
+      autoPlayPerform,
+      setAutoPlayPerform,
     ],
   );
 
