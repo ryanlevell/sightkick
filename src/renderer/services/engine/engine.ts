@@ -27,6 +27,7 @@ export class Engine {
   private chart: ParsedChart | undefined;
   private measures: Measure[] = [];
   private delaySeconds = 0;
+  private hitOffsetSeconds = 0;
   private mapping: InputMapping = {};
   private timeUnsub: () => void;
   private transportUnsub: () => void;
@@ -100,6 +101,7 @@ export class Engine {
   }
 
   setSettings(settings: EngineSettings): void {
+    this.hitOffsetSeconds = (settings.hitOffsetMs ?? 0) / 1000;
     this.renderer.setSettings(settings.playheadStyle);
     this.renderFrame();
   }
@@ -169,14 +171,19 @@ export class Engine {
     }
 
     const chartTime = this.transport.timeStore.get() - this.delaySeconds;
-    const tick = secondsToTicks(
+    const visualTick = secondsToTicks(
       chartTime,
       this.chart.resolution,
       this.chart.tempos,
     );
+    const judgeTick = secondsToTicks(
+      chartTime - this.hitOffsetSeconds,
+      this.chart.resolution,
+      this.chart.tempos,
+    );
 
-    this.judge.setTick(tick);
-    this.renderer.render(chartTime, tick);
+    this.judge.setTick(judgeTick);
+    this.renderer.render(chartTime, visualTick);
   }
 
   dispose(): void {

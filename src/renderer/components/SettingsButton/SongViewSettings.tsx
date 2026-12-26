@@ -59,6 +59,8 @@ export function SongViewSettings({
     setZoom,
     stemDirection,
     setStemDirection,
+    hitOffsetMs,
+    setHitOffsetMs,
   } = useSongViewSettings();
   const { noteColors, setNoteColor, resetNoteColors } = useNoteColors();
   const { isDev } = useApp();
@@ -299,6 +301,47 @@ export function SongViewSettings({
                     >
                       Down
                     </Button>
+                  </div>
+                </div>
+
+                <Divider />
+
+                <div className="flex items-center justify-between gap-3">
+                  <SettingLabel
+                    label="Hit timing offset (ms)"
+                    tooltip="Shifts the center of the hit window without moving the cursor or music. Increase (+) if you have to hit notes early."
+                  />
+                  <div className="flex items-center gap-1">
+                    <InputNumber
+                      data-testid="setting-hit-offset"
+                      mode="spinner"
+                      size="small"
+                      min={-500}
+                      max={500}
+                      step={10}
+                      value={hitOffsetMs}
+                      onChange={(newValue) => {
+                        if (newValue === null) {
+                          return;
+                        }
+
+                        setHitOffsetMs(newValue);
+                      }}
+                      styles={{
+                        input: {
+                          width: '6ch',
+                        },
+                      }}
+                    />
+                    {hitOffsetMs !== 0 && (
+                      <Button
+                        size="small"
+                        data-testid="reset-hit-offset"
+                        onClick={() => setHitOffsetMs(0)}
+                      >
+                        Reset
+                      </Button>
+                    )}
                   </div>
                 </div>
               </div>

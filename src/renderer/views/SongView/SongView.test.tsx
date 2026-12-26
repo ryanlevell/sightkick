@@ -222,6 +222,32 @@ describe('sheet appearance', () => {
       expect(document.querySelectorAll('.vf-note-snare')).toHaveLength(0);
     });
   });
+
+  it('persists and resets the hit timing offset in more settings', async () => {
+    const view = setupSongView();
+
+    await view.loadSong();
+
+    view.openSettings();
+    view.openMoreSettings();
+
+    const input = screen.getByTestId('setting-hit-offset') as HTMLInputElement;
+
+    expect(input.value).toBe('0');
+    expect(screen.queryByTestId('reset-hit-offset')).not.toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: '120' } });
+    fireEvent.blur(input);
+
+    expect(input.value).toBe('120');
+    expect(localStorage.getItem('settings.hitOffsetMs')).toBe('120');
+
+    view.clickTestId('reset-hit-offset');
+
+    expect(input.value).toBe('0');
+    expect(localStorage.getItem('settings.hitOffsetMs')).toBe('0');
+    expect(screen.queryByTestId('reset-hit-offset')).not.toBeInTheDocument();
+  });
 });
 
 describe('drumming and scoring', () => {
