@@ -61,6 +61,8 @@ export function SongViewSettings({
     setStemDirection,
     hitOffsetMs,
     setHitOffsetMs,
+    visualOffsetMs,
+    setVisualOffsetMs,
     autoPlayPerform,
     setAutoPlayPerform,
   } = useSongViewSettings();
@@ -318,6 +320,47 @@ export function SongViewSettings({
                     >
                       Down
                     </Button>
+                  </div>
+                </div>
+
+                <Divider />
+
+                <div className="flex items-center justify-between gap-3">
+                  <SettingLabel
+                    label="Visual offset (ms)"
+                    tooltip="Shifts the cursor and active note relative to the audio to compensate for TV or display lag. Increase (+) if the cursor arrives after the beat."
+                  />
+                  <div className="flex items-center gap-1">
+                    <InputNumber
+                      data-testid="setting-visual-offset"
+                      mode="spinner"
+                      size="small"
+                      min={-500}
+                      max={500}
+                      step={10}
+                      value={visualOffsetMs}
+                      onChange={(newValue) => {
+                        if (newValue === null) {
+                          return;
+                        }
+
+                        setVisualOffsetMs(newValue);
+                      }}
+                      styles={{
+                        input: {
+                          width: '6ch',
+                        },
+                      }}
+                    />
+                    {visualOffsetMs !== 0 && (
+                      <Button
+                        size="small"
+                        data-testid="reset-visual-offset"
+                        onClick={() => setVisualOffsetMs(0)}
+                      >
+                        Reset
+                      </Button>
+                    )}
                   </div>
                 </div>
 

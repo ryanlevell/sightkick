@@ -32,6 +32,7 @@ export interface EngineContext {
 export interface EngineSettings {
   playheadStyle: PlayheadStyle;
   hitOffsetMs?: number;
+  visualOffsetMs?: number;
 }
 
 export type JudgeHitHandler = (pos: NotePos, prefixes: string[]) => void;

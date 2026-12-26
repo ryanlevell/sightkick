@@ -27,6 +27,8 @@ interface SongViewSettingsValue {
   setStemDirection: (d: StemDirection) => void;
   hitOffsetMs: number;
   setHitOffsetMs: (ms: number) => void;
+  visualOffsetMs: number;
+  setVisualOffsetMs: (ms: number) => void;
   autoPlayPerform: boolean;
   setAutoPlayPerform: (v: boolean) => void;
 }
@@ -67,6 +69,10 @@ export function SongViewSettingsProvider({
     'settings.hitOffsetMs',
     0,
   );
+  const [visualOffsetMs, setVisualOffsetMs] = usePersisted<number>(
+    'settings.visualOffsetMs',
+    0,
+  );
   const [autoPlayPerform, setAutoPlayPerform] = usePersisted(
     'settings.autoPlayPerform',
     true,
@@ -98,6 +104,8 @@ export function SongViewSettingsProvider({
       setStemDirection,
       hitOffsetMs,
       setHitOffsetMs,
+      visualOffsetMs,
+      setVisualOffsetMs,
       autoPlayPerform,
       setAutoPlayPerform,
     }),
@@ -120,6 +128,8 @@ export function SongViewSettingsProvider({
       setStemDirection,
       hitOffsetMs,
       setHitOffsetMs,
+      visualOffsetMs,
+      setVisualOffsetMs,
       autoPlayPerform,
       setAutoPlayPerform,
     ],

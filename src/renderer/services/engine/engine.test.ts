@@ -710,4 +710,78 @@ describe('Engine', () => {
     emitInput('midi:38');
     expect(hasClass(note, 'vf-note-hit')).toBe(true);
   });
+
+  it('shifts the visual cursor without shifting judge timing for a visual offset', async () => {
+    const restNote = staveNote(['c/5'], true);
+    const { engine } = await setup({
+      renderData: [measureData(0, 1920, [rendered(0, restNote)])],
+    });
+    const cursorEl = document.createElement('div');
+
+    engine.setRendererRefs({ cursorEl, highlightEls: [] });
+    engine.timeStore.set(1);
+
+    // At t = 1.0s (tick 960 / 1920), stave width is 100 -> x = 50px.
+    expect(cursorEl.style.transform).toBe(
+      'translate3d(50px, 10px, 0) translateX(-50%)',
+    );
+
+    // +200ms visual offset draws at t = 1.2s (tick 1152 / 1920) -> x = 60px.
+    engine.setSettings({ playheadStyle: 'Cursor', visualOffsetMs: 200 });
+    expect(cursorEl.style.transform).toBe(
+      'translate3d(60px, 10px, 0) translateX(-50%)',
+    );
+
+    // -200ms visual offset draws at t = 0.8s (tick 768 / 1920) -> x = 40px.
+    engine.setSettings({ playheadStyle: 'Cursor', visualOffsetMs: -200 });
+    expect(cursorEl.style.transform).toBe(
+      'translate3d(40px, 10px, 0) translateX(-50%)',
+    );
+  });
+
+  it('scales visual offset by playback speed and leaves judge timing unchanged', async () => {
+    const note = staveNote(['c/5']);
+    const restNote = staveNote(['c/5'], true);
+    const { engine, player } = await setup({
+      renderData: [
+        measureData(0, 1920, [rendered(0, restNote)]),
+        measureData(
+          1920,
+          3840,
+          [rendered(2400, note)],
+          [{ tick: 2400, isRest: false, notes: ['c/5'] } as Note],
+        ),
+      ],
+    });
+    const cursorEl = document.createElement('div');
+
+    engine.setRendererRefs({ cursorEl, highlightEls: [] });
+    engine.setMapping({ snare: ['midi:38'] });
+    engine.setSettings({ playheadStyle: 'Cursor', visualOffsetMs: 200 });
+    engine.setPlaybackSpeed(0.5);
+    engine.play();
+    await flush();
+
+    // At 0.5x speed, +200ms wall-clock visual offset = +100ms song time.
+    // At t = 1.0s -> visualTime = 1.1s (tick 1056 / 1920) -> x = 55px.
+    player.currentTime = 1.0;
+    advanceClockTo(player, 1.0);
+
+    const match = cursorEl.style.transform.match(/translate3d\(([\d.]+)px,/);
+
+    expect(Number(match?.[1])).toBeCloseTo(55, 5);
+
+    // Note is at tick 2400 (2.5s). At chartTime = 2.3s (200ms early for judge),
+    // visualTime is 2.4s (within ±100ms), yet judge stays at 2.3s -> miss.
+    player.currentTime = 2.3;
+    advanceClockTo(player, 2.3);
+    emitInput('midi:38');
+    expect(hasClass(note, 'vf-note-hit')).toBe(false);
+
+    // At chartTime = 2.5s, judge hits the note directly.
+    player.currentTime = 2.5;
+    advanceClockTo(player, 2.5);
+    emitInput('midi:38');
+    expect(hasClass(note, 'vf-note-hit')).toBe(true);
+  });
 });

@@ -223,6 +223,34 @@ describe('sheet appearance', () => {
     });
   });
 
+  it('persists and resets the visual offset in more settings', async () => {
+    const view = setupSongView();
+
+    await view.loadSong();
+
+    view.openSettings();
+    view.openMoreSettings();
+
+    const input = screen.getByTestId(
+      'setting-visual-offset',
+    ) as HTMLInputElement;
+
+    expect(input.value).toBe('0');
+    expect(screen.queryByTestId('reset-visual-offset')).not.toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: '120' } });
+    fireEvent.blur(input);
+
+    expect(input.value).toBe('120');
+    expect(localStorage.getItem('settings.visualOffsetMs')).toBe('120');
+
+    view.clickTestId('reset-visual-offset');
+
+    expect(input.value).toBe('0');
+    expect(localStorage.getItem('settings.visualOffsetMs')).toBe('0');
+    expect(screen.queryByTestId('reset-visual-offset')).not.toBeInTheDocument();
+  });
+
   it('persists and resets the hit timing offset in more settings', async () => {
     const view = setupSongView();
 
