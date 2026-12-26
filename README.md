@@ -22,6 +22,7 @@ A free, open source game for learning drums with sheet music for thousands of so
 * **Thousands of songs**: browse and download from the Enchor community library directly inside the app
 * **MIDI e-kit support**: connect your electronic drum kit and get hit detection scored against the chart, with a star rating at the end of each song
 * **Practice mode**: select a section, loop it, and slow playback down (0.3x to 2x) with scoring off
+* **Hit timing offset**: manually shift the hit-window midpoint (-500 to +500 ms) under **Settings → More settings** without moving the cursor or music
 * **Stem mixer**: mute the recorded drums and hear your own playing; adjust levels per stem
 * **Stem splitting**: separate a mixed recording into individual tracks automatically (macOS Apple Silicon and Windows; ~130 MB one-time download)
 * **Scrolling playhead**: three modes: Cursor (follows note by note), Measure (highlights the current bar), or None
@@ -44,6 +45,15 @@ yarn test           # Jest
 yarn storybook      # component stories on :6006
 yarn package        # build a macOS app (yarn package:win / package:linux)
 ```
+
+## Recent changes
+
+### 1.2.4
+
+* **Hit timing offset**: added a persisted **Hit timing offset (ms)** setting (`-500` to `+500` ms, step `10`, default `0`) in **Song View → Settings → More settings** that shifts only the `Judge` hit-window midpoint (scaled by playback speed) while keeping the cursor, active note highlight, and music unchanged.
+* **Speed control in Perform mode**: enabled playback speed (`0.3x` to `2x`) in Perform mode via a lazy `AdaptiveAudioPlayer` that stays on `DefaultAudioPlayer` at `1.0x` and switches to `SpeedAudioPlayer` (reusing the existing `AudioContext` and decoded tracks) only when speed changes; scoring/high-score rules are unchanged.
+* **Windows cross-packaging fix**: excluded `node_modules/@julusian/midi/build/**` under `build.win.files` in `package.json` so Windows builds load `prebuilds/midi-win32-x64/node-napi-v7.node` instead of a host macOS `midi.node` binary.
+* **Version sync**: updated `package.json` `version` and `buildVersion` from `0.1.0` to `1.2.4` so local builds don't prompt to update to an older/current release (`release.yml` previously only patched the version in CI with `--no-git-tag-version`).
 
 ## Acknowledgements
 
