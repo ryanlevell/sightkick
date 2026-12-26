@@ -61,7 +61,10 @@ const { MockAudioPlayer } = vi.hoisted(() => {
     pause = vi.fn();
     stop = vi.fn();
     setMasterVolume = vi.fn();
-    setPlaybackSpeed = vi.fn();
+    playbackSpeed = 1;
+    setPlaybackSpeed = vi.fn((speed: number) => {
+      this.playbackSpeed = speed;
+    });
     destroy = vi.fn();
 
     contextTimeForSongTime(songTime: number) {
@@ -667,6 +670,43 @@ describe('Engine', () => {
     engine.setSettings({ playheadStyle: 'Cursor', hitOffsetMs: -200 });
     expect(cursorEl.style.transform).toBe(cursorTransformAtDefault);
 
+    emitInput('midi:38');
+    expect(hasClass(note, 'vf-note-hit')).toBe(true);
+  });
+
+  it('scales hit timing offset by playback speed so real-time lag stays constant', async () => {
+    const note = staveNote(['c/5']);
+    const { engine, player } = await setup({
+      renderData: [
+        measureData(
+          0,
+          1920,
+          [rendered(480, note)],
+          [{ tick: 480, isRest: false, notes: ['c/5'] } as Note],
+        ),
+      ],
+    });
+
+    engine.setRendererRefs({
+      cursorEl: document.createElement('div'),
+      highlightEls: [],
+    });
+    engine.setMapping({ snare: ['midi:38'] });
+    engine.setSettings({ playheadStyle: 'Cursor', hitOffsetMs: 200 });
+    engine.setPlaybackSpeed(0.5);
+    engine.play();
+    await flush();
+
+    // At 0.5x speed, 200ms wall-clock offset equals 100ms in song time.
+    // Note is at 0.5s; at 0.6s chartTime, judgeTime = 0.6 - 0.1 = 0.5s (dead center).
+    // At 0.8s chartTime, judgeTime = 0.8 - 0.1 = 0.7s (outside ±0.1s window).
+    player.currentTime = 0.8;
+    advanceClockTo(player, 0.8);
+    emitInput('midi:38');
+    expect(hasClass(note, 'vf-note-hit')).toBe(false);
+
+    player.currentTime = 0.6;
+    advanceClockTo(player, 0.6);
     emitInput('midi:38');
     expect(hasClass(note, 'vf-note-hit')).toBe(true);
   });

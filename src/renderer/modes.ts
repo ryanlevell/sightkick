@@ -1,7 +1,7 @@
 import { GameMode, PlayheadStyle } from './types';
 
 export interface ModePolicy {
-  player: 'default' | 'speed';
+  player: 'default' | 'speed' | 'adaptive';
   scoring: boolean;
   finishAfterLastNote: boolean;
   allowScrubbing: boolean;
@@ -13,12 +13,12 @@ export interface ModePolicy {
 
 export const MODE_POLICIES: Record<GameMode, ModePolicy> = {
   perform: {
-    player: 'default',
+    player: 'adaptive',
     scoring: true,
     finishAfterLastNote: true,
     allowScrubbing: false,
     looping: false,
-    speedControl: false,
+    speedControl: true,
     parkAtStartOnEnd: false,
   },
   practice: {

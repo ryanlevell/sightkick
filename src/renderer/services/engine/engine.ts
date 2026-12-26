@@ -177,7 +177,7 @@ export class Engine {
       this.chart.tempos,
     );
     const judgeTick = secondsToTicks(
-      chartTime - this.hitOffsetSeconds,
+      chartTime - this.hitOffsetSeconds * this.transport.playbackSpeed,
       this.chart.resolution,
       this.chart.tempos,
     );

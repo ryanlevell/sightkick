@@ -510,12 +510,12 @@ describe('practice mode', () => {
     expect(screen.getByText('Loop:')).toBeInTheDocument();
   });
 
-  it('shows no speed or loop controls when performing', async () => {
+  it('shows speed control but no loop control when performing', async () => {
     const view = setupSongView();
 
     await view.loadSong();
 
-    expect(screen.queryByText('Speed:')).toBeNull();
+    expect(screen.getByText('Speed:')).toBeInTheDocument();
     expect(screen.queryByText('Loop:')).toBeNull();
   });
 

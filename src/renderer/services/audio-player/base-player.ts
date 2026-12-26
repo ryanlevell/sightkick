@@ -1,5 +1,5 @@
 import { BaseAudioTrack } from './base-track';
-import { LoopWindow, TrackConfig } from './types';
+import { LoopWindow, PreloadedAudio, TrackConfig } from './types';
 import { trimTrailingSilence } from './helpers';
 
 export abstract class BaseAudioPlayer<TTrack extends BaseAudioTrack> {
@@ -13,15 +13,32 @@ export abstract class BaseAudioPlayer<TTrack extends BaseAudioTrack> {
   protected offset: number = 0;
   protected loop: LoopWindow | undefined;
   protected getMinDurationSeconds: () => number;
+  private ownsContext: boolean;
 
   constructor(
     trackConfigs: TrackConfig[],
     getMinDurationSeconds: () => number = () => 0,
+    preloaded?: PreloadedAudio,
   ) {
+    this.getMinDurationSeconds = getMinDurationSeconds;
+
+    if (preloaded) {
+      this.ownsContext = false;
+      this.context = preloaded.context;
+      this.masterGain = preloaded.masterGain;
+      this.duration = preloaded.duration;
+      preloaded.tracks.forEach(({ name, buffers }) => {
+        this.audioTracks.push(this.createTrack(buffers, name));
+      });
+      this.ready = Promise.resolve(this.audioTracks);
+
+      return;
+    }
+
+    this.ownsContext = true;
     this.context = new AudioContext({ latencyHint: 'playback' });
     this.masterGain = this.context.createGain();
     this.masterGain.connect(this.context.destination);
-    this.getMinDurationSeconds = getMinDurationSeconds;
     this.ready = this.createTracks(trackConfigs);
     this.ready
       .then((tracks) => {
@@ -104,7 +121,10 @@ export abstract class BaseAudioPlayer<TTrack extends BaseAudioTrack> {
   destroy(): void {
     this.audioTracks.forEach((track) => track.destroy());
     this.audioTracks = [];
-    this.masterGain.disconnect();
-    this.context.close();
+
+    if (this.ownsContext) {
+      this.masterGain.disconnect();
+      this.context.close();
+    }
   }
 }
