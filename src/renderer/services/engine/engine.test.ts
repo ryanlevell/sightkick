@@ -602,4 +602,72 @@ describe('Engine', () => {
     expect(hasClass(preLoopNote, 'vf-note-hit')).toBe(false);
     expect(hasClass(postLoopNote, 'vf-note-hit')).toBe(false);
   });
+
+  it('shifts only the judge midpoint forward for a positive hit timing offset without moving the cursor', async () => {
+    const note = staveNote(['c/5']);
+    const { engine, player } = await setup({
+      renderData: [
+        measureData(
+          0,
+          1920,
+          [rendered(480, note)],
+          [{ tick: 480, isRest: false, notes: ['c/5'] } as Note],
+        ),
+      ],
+    });
+    const cursorEl = document.createElement('div');
+
+    engine.setRendererRefs({ cursorEl, highlightEls: [] });
+    engine.setMapping({ snare: ['midi:38'] });
+    engine.play();
+    await flush();
+
+    player.currentTime = 0.7;
+    advanceClockTo(player, 0.7);
+
+    const cursorTransformAtDefault = cursorEl.style.transform;
+
+    emitInput('midi:38');
+    expect(hasClass(note, 'vf-note-hit')).toBe(false);
+
+    engine.setSettings({ playheadStyle: 'Cursor', hitOffsetMs: 200 });
+    expect(cursorEl.style.transform).toBe(cursorTransformAtDefault);
+
+    emitInput('midi:38');
+    expect(hasClass(note, 'vf-note-hit')).toBe(true);
+  });
+
+  it('shifts only the judge midpoint backward for a negative hit timing offset without moving the cursor', async () => {
+    const note = staveNote(['c/5']);
+    const { engine, player } = await setup({
+      renderData: [
+        measureData(
+          0,
+          1920,
+          [rendered(960, note)],
+          [{ tick: 960, isRest: false, notes: ['c/5'] } as Note],
+        ),
+      ],
+    });
+    const cursorEl = document.createElement('div');
+
+    engine.setRendererRefs({ cursorEl, highlightEls: [] });
+    engine.setMapping({ snare: ['midi:38'] });
+    engine.play();
+    await flush();
+
+    player.currentTime = 0.8;
+    advanceClockTo(player, 0.8);
+
+    const cursorTransformAtDefault = cursorEl.style.transform;
+
+    emitInput('midi:38');
+    expect(hasClass(note, 'vf-note-hit')).toBe(false);
+
+    engine.setSettings({ playheadStyle: 'Cursor', hitOffsetMs: -200 });
+    expect(cursorEl.style.transform).toBe(cursorTransformAtDefault);
+
+    emitInput('midi:38');
+    expect(hasClass(note, 'vf-note-hit')).toBe(true);
+  });
 });

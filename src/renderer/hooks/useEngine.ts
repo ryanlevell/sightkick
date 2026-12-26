@@ -26,6 +26,7 @@ interface UseEngineParams {
   countInEnabled: boolean;
   finishAfterLastNote: boolean;
   playheadStyle: PlayheadStyle;
+  hitOffsetMs: number;
   mapping: InputMapping;
   player: PlayerMode;
   onEnded: (score: ScoreData) => void;
@@ -76,6 +77,7 @@ export function useEngine({
   countInEnabled,
   finishAfterLastNote,
   playheadStyle,
+  hitOffsetMs,
   mapping,
   player,
   onEnded,
@@ -148,8 +150,8 @@ export function useEngine({
   ]);
 
   useEffect(() => {
-    engine?.setSettings({ playheadStyle });
-  }, [engine, playheadStyle]);
+    engine?.setSettings({ playheadStyle, hitOffsetMs });
+  }, [engine, playheadStyle, hitOffsetMs]);
 
   const subscribe = useCallback(
     (listener: () => void) => engine?.subscribe(listener) ?? (() => {}),

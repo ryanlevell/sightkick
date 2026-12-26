@@ -47,6 +47,7 @@ export function SongView() {
     showReference,
     zoom,
     stemDirection,
+    hitOffsetMs,
   } = useSongViewSettings();
   const { noteColors } = useNoteColors();
   const { notification, message } = App.useApp();
@@ -121,6 +122,7 @@ export function SongView() {
     finishAfterLastNote: policy.finishAfterLastNote,
     player: policy.player,
     playheadStyle: policy.playheadOverride ?? playheadStyle,
+    hitOffsetMs,
     mapping: inputMapping,
     onEnded: (score) => {
       if (!policy.scoring) {

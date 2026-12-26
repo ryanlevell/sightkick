@@ -25,6 +25,8 @@ interface SongViewSettingsValue {
   setZoom: (z: number) => void;
   stemDirection: StemDirection;
   setStemDirection: (d: StemDirection) => void;
+  hitOffsetMs: number;
+  setHitOffsetMs: (ms: number) => void;
 }
 
 const SongViewSettingsContext = createContext<SongViewSettingsValue | null>(
@@ -59,6 +61,10 @@ export function SongViewSettingsProvider({
     'settings.stemDirection',
     -1,
   );
+  const [hitOffsetMs, setHitOffsetMs] = usePersisted<number>(
+    'settings.hitOffsetMs',
+    0,
+  );
 
   useEffect(() => {
     if (!PLAYHEAD_STYLES.includes(playheadStyle)) {
@@ -84,6 +90,8 @@ export function SongViewSettingsProvider({
       setZoom,
       stemDirection,
       setStemDirection,
+      hitOffsetMs,
+      setHitOffsetMs,
     }),
     [
       playheadStyle,
@@ -102,6 +110,8 @@ export function SongViewSettingsProvider({
       setZoom,
       stemDirection,
       setStemDirection,
+      hitOffsetMs,
+      setHitOffsetMs,
     ],
   );
 
