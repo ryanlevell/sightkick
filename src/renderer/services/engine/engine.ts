@@ -174,7 +174,6 @@ export class Engine {
       this.chart.resolution,
       this.chart.tempos,
     );
-
     this.judge.setTick(tick);
     this.renderer.render(chartTime, tick);
   }

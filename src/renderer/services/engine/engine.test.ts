@@ -61,7 +61,10 @@ const { MockAudioPlayer } = vi.hoisted(() => {
     pause = vi.fn();
     stop = vi.fn();
     setMasterVolume = vi.fn();
-    setPlaybackSpeed = vi.fn();
+    playbackSpeed = 1;
+    setPlaybackSpeed = vi.fn((speed: number) => {
+      this.playbackSpeed = speed;
+    });
     destroy = vi.fn();
 
     contextTimeForSongTime(songTime: number) {

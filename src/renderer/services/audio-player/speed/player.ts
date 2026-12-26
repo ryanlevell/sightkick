@@ -5,6 +5,7 @@ import { SYNTHESIS_HOP } from './channel-stretcher';
 import { BaseAudioPlayer } from '../base-player';
 import {
   LoopWindow,
+  PreloadedAudio,
   SampleBlock,
   SpeedControllableAudioPlayer,
   TrackConfig,
@@ -54,8 +55,9 @@ export class SpeedAudioPlayer
     trackConfigs: TrackConfig[],
     onEnded: () => void,
     getMinDurationSeconds: () => number = () => 0,
+    preloaded?: PreloadedAudio,
   ) {
-    super(trackConfigs, getMinDurationSeconds);
+    super(trackConfigs, getMinDurationSeconds, preloaded);
     this.onEnded = onEnded;
     this.prepare();
   }

@@ -1,8 +1,9 @@
 import { DefaultAudioPlayer } from './default/player';
 import { SpeedAudioPlayer } from './speed/player';
+import { AdaptiveAudioPlayer } from './adaptive-player';
 import { AudioPlayerFactory } from './types';
 
-export type PlayerMode = 'default' | 'speed';
+export type PlayerMode = 'default' | 'speed' | 'adaptive';
 
 export const createDefaultPlayer: AudioPlayerFactory = (
   trackConfigs,
@@ -16,6 +17,20 @@ export const createSpeedPlayer: AudioPlayerFactory = (
   getMinDurationSeconds,
 ) => new SpeedAudioPlayer(trackConfigs, onEnded, getMinDurationSeconds);
 
+export const createAdaptivePlayer: AudioPlayerFactory = (
+  trackConfigs,
+  onEnded,
+  getMinDurationSeconds,
+) => new AdaptiveAudioPlayer(trackConfigs, onEnded, getMinDurationSeconds);
+
 export function playerFactoryForMode(mode: PlayerMode): AudioPlayerFactory {
-  return mode === 'speed' ? createSpeedPlayer : createDefaultPlayer;
+  if (mode === 'speed') {
+    return createSpeedPlayer;
+  }
+
+  if (mode === 'adaptive') {
+    return createAdaptivePlayer;
+  }
+
+  return createDefaultPlayer;
 }

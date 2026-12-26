@@ -15,6 +15,18 @@ export interface LoopWindow {
   end: number;
 }
 
+export interface PreloadedTrack {
+  name: string;
+  buffers: AudioBuffer[];
+}
+
+export interface PreloadedAudio {
+  context: AudioContext;
+  masterGain: GainNode;
+  tracks: PreloadedTrack[];
+  duration: number;
+}
+
 export interface AudioPlayer {
   ready: Promise<unknown>;
   context: AudioContext;
