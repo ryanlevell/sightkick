@@ -90,6 +90,141 @@ function accentBounds(div: HTMLDivElement) {
 }
 
 describe('renderMusic', () => {
+  it.each([-1, 1] as const)(
+    'places fill labels close above the notation with stem direction %s',
+    (stemDirection) => {
+      const div = container();
+      const data = renderMusic(
+        div,
+        song([
+          measure([
+            note({ notes: ['c/5', 'f/4'], duration: '16' }),
+            ...[48, 96, 144].map((tick) =>
+              note({ tick, notes: ['c/5'], duration: '16' }),
+            ),
+          ]),
+        ]),
+        COLORS,
+        false,
+        false,
+        false,
+        stemDirection,
+        true,
+      );
+      const staveNote = data[0].renderedNotes[0].note;
+      const closestLabel = div.querySelector(
+        '[data-drum-name-aid="fill"] text:last-child',
+      )!;
+      const top = Math.min(
+        data[0].stave.getYForLine(0),
+        ...staveNote.getYs(),
+        ...(stemDirection === 1 && staveNote.hasStem()
+          ? [staveNote.getStemExtents().topY]
+          : []),
+      );
+
+      expect(top - Number(closestLabel.getAttribute('y'))).toBe(12);
+    },
+  );
+
+  it('renders opt-in rhythm and fill labels independently of note colors', () => {
+    const div = container();
+    const measures = [
+      measure([note({ notes: ['c/5', 'f/4', 'g/5/x2'], tick: 0 })]),
+      measure([note({ notes: ['f/4', 'g/5/x2'], tick: 768 })], {
+        startTick: 768,
+        endTick: 1536,
+      }),
+      measure(
+        [
+          note({ notes: ['g/5/x2'], tick: 1536, duration: '16' }),
+          ...[1584, 1632, 1680, 1728].map((tick) =>
+            note({ notes: ['c/5'], tick, duration: '16' }),
+          ),
+        ],
+        {
+          startTick: 1536,
+          endTick: 2304,
+        },
+      ),
+    ];
+    const data = renderMusic(
+      div,
+      song(measures),
+      COLORS,
+      false,
+      false,
+      false,
+      -1,
+      true,
+    );
+    const rhythm = div.querySelector('[data-drum-name-aid="rhythm"]')!;
+    const fill = div.querySelector('[data-drum-name-aid="fill"]')!;
+
+    expect(rhythm.textContent).toContain('Snare');
+    expect(rhythm.textContent).toContain('Kick');
+    expect((rhythm as SVGElement).style.display).toBe('none');
+    expect(rhythm.querySelector('text')?.getAttribute('fill')).toBe(
+      'var(--color-snare)',
+    );
+    expect(fill.textContent).toBe('Hi-Hat');
+    expect(fill.querySelector('text')?.getAttribute('fill')).toBe('#000000');
+    expect(data[0].renderedNotes[0].rhythmLabel).toBe(rhythm);
+    expect(data[1].renderedNotes[0].rhythmLabel).toBeDefined();
+    expect(div.querySelector('.vf-note-uncolored')).not.toBeNull();
+
+    renderMusic(div, song(measures), COLORS);
+    expect(div.querySelector('[data-drum-name-aid]')).toBeNull();
+  });
+
+  it.each([-1, 1] as const)(
+    'aligns rhythm labels with their individual noteheads for stem direction %s',
+    (stemDirection) => {
+      const chord = ['a/4', 'c/5', 'd/5', 'f/4'];
+      const measures = [0, 1].map((index) =>
+        measure([note({ notes: chord, tick: index * 768 })], {
+          startTick: index * 768,
+          endTick: (index + 1) * 768,
+        }),
+      );
+      const div = container();
+      const data = renderMusic(
+        div,
+        song(measures),
+        COLORS,
+        false,
+        false,
+        false,
+        stemDirection,
+        true,
+      );
+      const staveNote = data[0].renderedNotes[0].note;
+      const labels = Array.from(
+        div
+          .querySelectorAll('[data-drum-name-aid="rhythm"]')[0]
+          .querySelectorAll('text'),
+      );
+
+      for (const [name, key] of [
+        ['Kick', 'f/4'],
+        ['Tom 3', 'a/4'],
+        ['Snare', 'c/5'],
+        ['Tom 2', 'd/5'],
+      ]) {
+        const label = labels.find((element) => element.textContent === name)!;
+        const index = staveNote.getKeys().indexOf(key);
+
+        expect(Number(label.getAttribute('y'))).toBe(staveNote.getYs()[index]);
+        expect(label.getAttribute('dominant-baseline')).toBe('central');
+      }
+
+      const snare = labels.find((label) => label.textContent === 'Snare')!;
+      const tom2 = labels.find((label) => label.textContent === 'Tom 2')!;
+
+      expect(snare.getAttribute('x')).not.toBe(tom2.getAttribute('x'));
+    },
+  );
+
   it('returns nothing when the element ref is empty', () => {
     expect(render(ref(null), song([measure(quarters)]))).toEqual([]);
   });
@@ -153,6 +288,80 @@ describe('renderMusic', () => {
     expect(ys[0]).toBe(ys[1]);
     expect(data[0].yOffset).toBe(data[1].yOffset);
     expect(data[2].yOffset).toBeGreaterThan(data[0].yOffset);
+  });
+
+  it.each([false, true])(
+    'keeps two ordinary eighth-note measures per row with aid (rhythm: %s)',
+    (isRhythm) => {
+      const measures = [0, 1, 2, 3].map((index) =>
+        measure(
+          Array.from({ length: 8 }, (_, position) =>
+            note({
+              tick: index * 768 + position * 96,
+              duration: '8',
+              notes: [
+                isRhythm || position % 2 === 0
+                  ? 'c/5'
+                  : index % 2 === 0
+                  ? 'e/5'
+                  : 'd/5',
+              ],
+            }),
+          ),
+          {
+            startTick: index * 768,
+            endTick: (index + 1) * 768,
+            hasClef: index === 0,
+            sigChange: index === 0,
+          },
+        ),
+      );
+      const data = renderMusic(
+        container(),
+        song(measures),
+        COLORS,
+        false,
+        false,
+        false,
+        -1,
+        true,
+      );
+
+      expect(data[0].yOffset).toBe(data[1].yOffset);
+      expect(data[2].yOffset).toBe(data[3].yOffset);
+      expect(data[2].yOffset).toBeGreaterThan(data[1].yOffset);
+    },
+  );
+
+  it('keeps dense repeated rhythms on the same row when the unaided sheet does', () => {
+    const measures = [0, 1].map((index) =>
+      measure(
+        Array.from({ length: 16 }, (_, position) =>
+          note({
+            tick: index * 768 + position * 48,
+            duration: '16',
+          }),
+        ),
+        {
+          startTick: index * 768,
+          endTick: (index + 1) * 768,
+          hasClef: index === 0,
+          sigChange: index === 0,
+        },
+      ),
+    );
+    const data = renderMusic(
+      container(),
+      song(measures),
+      COLORS,
+      false,
+      false,
+      false,
+      -1,
+      true,
+    );
+
+    expect(data[0].yOffset).toBe(data[1].yOffset);
   });
 
   it('justifies a row to the full width, splitting evenly between identical measures', () => {

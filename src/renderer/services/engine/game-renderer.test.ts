@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Stave, StaveNote } from 'vexflow';
 import {
   Measure,
@@ -112,6 +112,90 @@ function setup(
 }
 
 describe('GameRenderer', () => {
+  it('flashes rhythm labels for 250 ms and clears them on pause or seek', () => {
+    vi.useFakeTimers();
+
+    try {
+      const first = rendered(0, staveNote(['c/5']));
+      const second = rendered(480, staveNote(['g/5']));
+      const firstLabel = svgEl();
+      const secondLabel = svgEl();
+
+      firstLabel.style.display = 'none';
+      secondLabel.style.display = 'none';
+      first.rhythmLabel = firstLabel;
+      second.rhythmLabel = secondLabel;
+
+      const view = setup([measureData(0, 1920, [first, second])]);
+
+      view.render(0, 0, true);
+      expect(firstLabel.style.display).toBe('');
+      vi.advanceTimersByTime(249);
+      expect(firstLabel.style.display).toBe('');
+      vi.advanceTimersByTime(1);
+      expect(firstLabel.style.display).toBe('none');
+
+      view.render(0.5, 480, true);
+      expect(secondLabel.style.display).toBe('');
+      view.render(0.5, 480, false);
+      expect(secondLabel.style.display).toBe('none');
+      view.seek();
+      view.render(0, 0, true);
+      expect(firstLabel.style.display).toBe('none');
+      view.render(0.5, 480, true);
+      expect(secondLabel.style.display).toBe('');
+      view.reset();
+      expect(secondLabel.style.display).toBe('none');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not flash a note long after its timing when resuming', () => {
+    const first = rendered(0, staveNote(['c/5']));
+    const label = svgEl();
+
+    label.style.display = 'none';
+    first.rhythmLabel = label;
+
+    const view = setup([measureData(0, 1920, [first])]);
+
+    view.render(0.4, 384, true);
+    expect(label.style.display).toBe('none');
+  });
+
+  it('flashes the first note again after a loop and uses real-time speed', () => {
+    vi.useFakeTimers();
+
+    try {
+      const first = rendered(0, staveNote(['c/5']));
+      const second = rendered(480, staveNote(['c/5']));
+      const label = svgEl();
+
+      label.style.display = 'none';
+      first.rhythmLabel = label;
+
+      const view = setup([measureData(0, 1920, [first, second])]);
+
+      view.render(0.5, 480, true);
+      view.render(0.02, 19, true);
+      expect(label.style.display).toBe('');
+      vi.advanceTimersByTime(250);
+      expect(label.style.display).toBe('none');
+
+      view.stopRhythmLabel();
+      view.render(0.3, 288, true, 2);
+      expect(label.style.display).toBe('');
+      vi.advanceTimersByTime(250);
+      expect(label.style.display).toBe('none');
+      view.stopRhythmLabel();
+      view.render(0.3, 288, true, 0.5);
+      expect(label.style.display).toBe('none');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('moves the measure highlight forward as the tick crosses measures', () => {
     const a = div();
     const b = div();

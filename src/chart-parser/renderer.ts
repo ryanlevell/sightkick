@@ -22,6 +22,7 @@ import { ChartParser } from './parser';
 import { Measure, RenderData } from './types';
 import { KEY_TO_ELEMENT } from './constants';
 import { StemDirection } from '../renderer/types';
+import { classifyRhythmMeasures, drumElements, DRUM_NAMES } from './rhythm';
 
 export interface SheetMusicColors {
   note: string;
@@ -33,6 +34,10 @@ export const TARGET_ROW_WIDTH = 1200;
 const MAX_MEASURES_PER_ROW = 2;
 const MIN_MEASURE_WIDTH = 300;
 const MEASURE_TRAILING_PAD = 20;
+const AID_LEADING_PAD = 80;
+const FILL_NOTE_WIDTH = 55;
+const RHYTHM_LABEL_HEIGHT = 16;
+const RHYTHM_LABEL_LANE_WIDTH = 65;
 const UNCOLORED_NOTE_CLASS = 'vf-note-uncolored';
 const UNCOLORED_ACCENT_CLASS = 'vf-accent-uncolored';
 const REST_NOTE_CLASS = 'vf-note-rest';
@@ -48,6 +53,7 @@ export function renderMusic(
   enableColors: boolean = false,
   showTempo: boolean = true,
   stemDirection: StemDirection = -1,
+  drumNameAid: boolean = false,
 ): RenderData[] {
   if (!container) {
     return [];
@@ -55,11 +61,32 @@ export function renderMusic(
 
   container.replaceChildren();
 
+  const maxDrums = drumNameAid
+    ? song.measures.reduce(
+        (max, measure) =>
+          measure.notes.reduce(
+            (noteMax, note) =>
+              Math.max(noteMax, drumElements(note.notes).length),
+            max,
+          ),
+        1,
+      )
+    : 0;
+  const aidTop = drumNameAid ? 75 + maxDrums * 16 : 0;
   const lineHeight =
-    showBarNumbers || (stemDirection === 1 && showTempo) ? 180 : 130;
+    aidTop + (showBarNumbers || (stemDirection === 1 && showTempo) ? 180 : 130);
   const renderData: RenderData[] = [];
-  const widths = song.measures.map((measure) =>
-    requiredMeasureWidth(measure, showTempo, stemDirection),
+  const rhythmMeasures = drumNameAid
+    ? classifyRhythmMeasures(song.measures)
+    : [];
+  const widths = song.measures.map((measure, index) =>
+    requiredMeasureWidth(
+      measure,
+      showTempo,
+      stemDirection,
+      drumNameAid,
+      rhythmMeasures[index] ?? false,
+    ),
   );
   const rows = packRows(widths);
 
@@ -99,7 +126,7 @@ export function renderMusic(
         measure,
         index,
         x,
-        stemDirection === 1 ? 10 : 0,
+        aidTop + (stemDirection === 1 ? 10 : 0),
         measureWidth,
         index === song.measures.length - 1,
         showBarNumbers,
@@ -107,6 +134,8 @@ export function renderMusic(
         showTempo,
         colors,
         stemDirection,
+        drumNameAid,
+        rhythmMeasures[index] ?? false,
       );
 
       renderData[index] = { measure, stave, renderedNotes, yOffset };
@@ -170,6 +199,8 @@ function requiredMeasureWidth(
   measure: Measure,
   showTempo: boolean,
   stemDirection: StemDirection,
+  drumNameAid: boolean,
+  isRhythm: boolean,
 ): number {
   const headerOffset = staveHeaderOffset(
     new Stave(0, 0, TARGET_ROW_WIDTH),
@@ -183,7 +214,15 @@ function requiredMeasureWidth(
 
   return Math.max(
     MIN_MEASURE_WIDTH,
-    headerOffset + content + MEASURE_TRAILING_PAD,
+    headerOffset +
+      (drumNameAid
+        ? AID_LEADING_PAD +
+          Math.max(
+            content,
+            isRhythm ? 0 : measure.notes.length * FILL_NOTE_WIDTH,
+          )
+        : content) +
+      MEASURE_TRAILING_PAD,
   );
 }
 
@@ -434,6 +473,8 @@ function renderMeasure(
   showTempo: boolean,
   colors: SheetMusicColors,
   stemDirection: StemDirection,
+  drumNameAid: boolean,
+  isRhythm: boolean,
 ) {
   const stave = new Stave(xOffset, yOffset, width);
   const textYOffset = stemDirection === 1 ? -45 : 0;
@@ -469,6 +510,10 @@ function renderMeasure(
     .setContext(context)
     .draw();
 
+  if (drumNameAid) {
+    stave.setNoteStartX(stave.getNoteStartX() + AID_LEADING_PAD);
+  }
+
   const { voice, beams, tuplets, staveNotes } = buildVoice(
     measure,
     stemDirection,
@@ -497,12 +542,107 @@ function renderMeasure(
     stemDirection,
   );
 
-  const renderedNotes = staveNotes.map((staveNote, i) => ({
-    tick: measure.notes[i].tick,
-    note: staveNote,
-    accents: measure.notes[i].accents,
-    ghosts: measure.notes[i].ghosts,
-  }));
+  const renderedNotes = staveNotes.map((staveNote, i) => {
+    const note = measure.notes[i];
+    const elements = note.isRest ? [] : drumElements(note.notes);
+    let rhythmLabel: SVGElement | undefined;
+
+    if (drumNameAid && elements.length) {
+      const svg = staveNote.getSVGElement()?.ownerSVGElement;
+
+      if (svg) {
+        let fillLabelY = 0;
+
+        if (!isRhythm) {
+          const topOfNote = Math.min(
+            stave.getYForLine(0),
+            ...staveNote.getYs(),
+          );
+          const topOfNotation =
+            stemDirection === 1 && staveNote.hasStem()
+              ? Math.min(topOfNote, staveNote.getStemExtents().topY)
+              : topOfNote;
+
+          fillLabelY =
+            topOfNotation -
+            12 -
+            (note.accents?.length ? 16 : 0) -
+            (stemDirection === 1 && note.tupletId !== undefined ? 18 : 0);
+        }
+
+        const group = document.createElementNS(
+          'http://www.w3.org/2000/svg',
+          'g',
+        );
+
+        group.setAttribute('data-drum-name-aid', isRhythm ? 'rhythm' : 'fill');
+
+        if (isRhythm) {
+          group.style.display = 'none';
+          rhythmLabel = group;
+        }
+
+        const rhythmLanes: { y: number; lane: number }[] = [];
+        const keys = staveNote.getKeys();
+        const ys = staveNote.getYs();
+
+        elements.forEach((element, elementIndex) => {
+          const text = document.createElementNS(
+            'http://www.w3.org/2000/svg',
+            'text',
+          );
+          const x = staveNote.getAbsoluteX();
+          const keyIndex = keys.findIndex(
+            (key) => KEY_TO_ELEMENT[key] === element,
+          );
+          const y = isRhythm
+            ? ys[keyIndex] ?? Math.min(...ys)
+            : fillLabelY - (elements.length - 1 - elementIndex) * 16;
+          let lane = 0;
+
+          if (isRhythm) {
+            const occupied = new Set(
+              rhythmLanes
+                .filter((entry) => Math.abs(entry.y - y) < RHYTHM_LABEL_HEIGHT)
+                .map((entry) => entry.lane),
+            );
+
+            while (occupied.has(lane)) {
+              lane++;
+            }
+
+            rhythmLanes.push({ y, lane });
+            text.setAttribute('dominant-baseline', 'central');
+          }
+
+          text.setAttribute(
+            'x',
+            String(isRhythm ? x - 12 - lane * RHYTHM_LABEL_LANE_WIDTH : x),
+          );
+          text.setAttribute('y', String(y));
+          text.setAttribute('text-anchor', isRhythm ? 'end' : 'middle');
+          text.setAttribute('font-size', '14');
+          text.setAttribute('font-family', 'sans-serif');
+          text.setAttribute('font-weight', '600');
+          text.setAttribute(
+            'fill',
+            isRhythm ? `var(--color-${element})` : '#000000',
+          );
+          text.textContent = DRUM_NAMES[element];
+          group.appendChild(text);
+        });
+        svg.appendChild(group);
+      }
+    }
+
+    return {
+      tick: note.tick,
+      note: staveNote,
+      accents: note.accents,
+      ghosts: note.ghosts,
+      rhythmLabel,
+    };
+  });
 
   return { stave, renderedNotes };
 }

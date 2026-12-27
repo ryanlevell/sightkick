@@ -109,5 +109,5 @@ export interface TransportOptions {
   createPlayer: AudioPlayerFactory;
   onEnded: () => void;
   onError: () => void;
-  onSeek?: (tick: number) => void;
+  onSeek?: (tick: number, playbackStart: boolean) => void;
 }

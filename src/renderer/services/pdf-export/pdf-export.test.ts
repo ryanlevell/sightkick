@@ -118,4 +118,20 @@ describe('buildSheetPdfHtml', () => {
       '0 0 1210 130',
     );
   });
+
+  it('omits drum-name aids without removing them from the live sheet', () => {
+    const container = makeContainer();
+    const label = document.createElementNS(SVG_NS, 'text');
+
+    label.setAttribute('data-drum-name-aid', 'fill');
+    label.textContent = 'Snare';
+    container.querySelector('svg')!.appendChild(label);
+
+    const doc = parse(
+      buildSheetPdfHtml({ ...baseParams, vexflowContainer: container }),
+    );
+
+    expect(doc.querySelector('[data-drum-name-aid]')).toBeNull();
+    expect(container.querySelector('[data-drum-name-aid]')).toBe(label);
+  });
 });

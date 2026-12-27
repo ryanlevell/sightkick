@@ -54,7 +54,12 @@ export class Engine {
       },
       onEnded: () => this.handleEnded(),
       onError: options.onError,
-      onSeek: (tick) => this.judge.rewindTo(tick),
+      onSeek: (tick, playbackStart) => {
+        this.judge.rewindTo(tick);
+        this.renderer.seek(
+          !playbackStart && this.transport.getSnapshot().isPlaying,
+        );
+      },
     });
     this.timeUnsub = this.transport.timeStore.subscribe(this.handleFrame);
     this.transportUnsub = this.transport.subscribe(this.handleTransportChange);
@@ -187,10 +192,16 @@ export class Engine {
     );
 
     this.judge.setTick(judgeTick);
-    this.renderer.render(visualTime, visualTick);
+    this.renderer.render(
+      visualTime,
+      visualTick,
+      this.transport.getSnapshot().isPlaying,
+      speed,
+    );
   }
 
   dispose(): void {
+    this.renderer.stopRhythmLabel();
     this.timeUnsub();
     this.transportUnsub();
     this.inputUnsub();
@@ -203,7 +214,13 @@ export class Engine {
   };
 
   private handleTransportChange = (): void => {
-    this.judge.setEnabled(this.transport.getSnapshot().isPlaying);
+    const isPlaying = this.transport.getSnapshot().isPlaying;
+
+    this.judge.setEnabled(isPlaying);
+
+    if (!isPlaying) {
+      this.renderer.stopRhythmLabel();
+    }
   };
 
   private handleEnded(): void {
