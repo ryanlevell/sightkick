@@ -34,8 +34,11 @@ export const TARGET_ROW_WIDTH = 1200;
 const MAX_MEASURES_PER_ROW = 2;
 const MIN_MEASURE_WIDTH = 300;
 const MEASURE_TRAILING_PAD = 20;
-const AID_LEADING_PAD = 80;
-const FILL_NOTE_WIDTH = 55;
+const FILL_LABEL_CHAR_WIDTH = 10;
+const AID_LABEL_FONT_SIZE = 14;
+const FILL_LABEL_GAP = 2;
+const NOTATION_BOTTOM_CLEARANCE = 4;
+const TUPLET_BOTTOM_CLEARANCE = 18;
 const RHYTHM_LABEL_HEIGHT = 16;
 const RHYTHM_LABEL_LANE_WIDTH = 65;
 const UNCOLORED_NOTE_CLASS = 'vf-note-uncolored';
@@ -44,6 +47,57 @@ const REST_NOTE_CLASS = 'vf-note-rest';
 const REST_KEY = 'b/4';
 const ACCENT_SCALE = Flow.NOTATION_FONT_SCALE;
 const ACCENT_SCALE_RIGHT = Flow.NOTATION_FONT_SCALE * 0.8;
+const DRUM_ABBREVIATIONS: Record<string, string> = {
+  kick: 'K',
+  snare: 'S',
+  hihat: 'HH',
+  ride: 'R',
+  crash: 'C',
+  tom1: '1',
+  tom2: '2',
+  tom3: '3',
+};
+
+function fillLabel(keys: string[]): string {
+  return drumElements(keys)
+    .map((element) => DRUM_ABBREVIATIONS[element])
+    .join(' ');
+}
+
+function separateFillLabels(labels: NodeListOf<Element>, rowWidth: number) {
+  const placed: { left: number; right: number; y: number }[] = [];
+
+  labels.forEach((label) => {
+    const width = (label.textContent?.length ?? 0) * FILL_LABEL_CHAR_WIDTH;
+    const x = Math.max(
+      width / 2,
+      Math.min(rowWidth - width / 2, Number(label.getAttribute('x'))),
+    );
+    const left = x - width / 2 - FILL_LABEL_GAP;
+    const right = x + width / 2 + FILL_LABEL_GAP;
+    let y = Number(label.getAttribute('y'));
+    let collision = placed.find(
+      (other) =>
+        left < other.right &&
+        right > other.left &&
+        Math.abs(y - other.y) < AID_LABEL_FONT_SIZE + FILL_LABEL_GAP,
+    );
+
+    while (collision) {
+      y = collision.y - AID_LABEL_FONT_SIZE - FILL_LABEL_GAP;
+      collision = placed.find(
+        (other) =>
+          left < other.right &&
+          right > other.left &&
+          Math.abs(y - other.y) < AID_LABEL_FONT_SIZE + FILL_LABEL_GAP,
+      );
+    }
+
+    label.setAttribute('x', String(x));
+    label.setAttribute('y', String(y));
+    placed.push({ left, right, y });
+  });
+}
 
 export function renderMusic(
   container: HTMLDivElement | undefined,
@@ -61,43 +115,27 @@ export function renderMusic(
 
   container.replaceChildren();
 
-  const maxDrums = drumNameAid
-    ? song.measures.reduce(
-        (max, measure) =>
-          measure.notes.reduce(
-            (noteMax, note) =>
-              Math.max(noteMax, drumElements(note.notes).length),
-            max,
-          ),
-        1,
-      )
-    : 0;
-  const aidTop = drumNameAid ? 75 + maxDrums * 16 : 0;
   const lineHeight =
-    aidTop + (showBarNumbers || (stemDirection === 1 && showTempo) ? 180 : 130);
+    showBarNumbers || (stemDirection === 1 && showTempo) ? 180 : 130;
   const renderData: RenderData[] = [];
   const rhythmMeasures = drumNameAid
     ? classifyRhythmMeasures(song.measures)
     : [];
-  const widths = song.measures.map((measure, index) =>
-    requiredMeasureWidth(
-      measure,
-      showTempo,
-      stemDirection,
-      drumNameAid,
-      rhythmMeasures[index] ?? false,
-    ),
+  const widths = song.measures.map((measure) =>
+    requiredMeasureWidth(measure, showTempo, stemDirection),
   );
   const rows = packRows(widths);
+  let rowOffset = 0;
+  let previousBottom = lineHeight - 8;
 
-  rows.forEach((rowIndices, rowNum) => {
-    const yOffset = rowNum * lineHeight;
+  rows.forEach((rowIndices) => {
     const rowMin = rowIndices.reduce((sum, index) => sum + widths[index], 0);
     const rowWidth = Math.max(TARGET_ROW_WIDTH, rowMin);
     const scale = rowMin > 0 ? rowWidth / rowMin : 1;
     const rowEl = document.createElement('div');
 
     rowEl.style.position = 'relative';
+    rowEl.style.boxSizing = 'border-box';
     rowEl.style.width = `${rowWidth}px`;
     rowEl.style.height = `${lineHeight}px`;
     container.appendChild(rowEl);
@@ -126,7 +164,7 @@ export function renderMusic(
         measure,
         index,
         x,
-        aidTop + (stemDirection === 1 ? 10 : 0),
+        stemDirection === 1 ? 10 : 0,
         measureWidth,
         index === song.measures.length - 1,
         showBarNumbers,
@@ -138,9 +176,54 @@ export function renderMusic(
         rhythmMeasures[index] ?? false,
       );
 
-      renderData[index] = { measure, stave, renderedNotes, yOffset };
+      renderData[index] = { measure, stave, renderedNotes, yOffset: 0 };
       x += measureWidth;
     });
+
+    const fillLabels = rowEl.querySelectorAll(
+      '[data-drum-name-aid="fill"] text',
+    );
+
+    separateFillLabels(fillLabels, rowWidth);
+
+    const labelTop = Math.min(
+      ...Array.from(
+        fillLabels,
+        (label) => Number(label.getAttribute('y')) - AID_LABEL_FONT_SIZE,
+      ),
+    );
+    const topPadding = fillLabels.length
+      ? Math.max(0, -labelTop, previousBottom - lineHeight + 8 - labelTop)
+      : 0;
+
+    rowEl.style.paddingTop = `${topPadding}px`;
+    rowEl.style.height = `${lineHeight + topPadding}px`;
+    rowIndices.forEach((index) => {
+      renderData[index].yOffset = rowOffset + topPadding;
+    });
+    rowOffset += lineHeight + topPadding;
+    previousBottom = Math.max(
+      ...rowIndices.flatMap((index) => {
+        const { stave, renderedNotes } = renderData[index];
+
+        return [
+          stave.getYForLine(4),
+          ...renderedNotes.map(
+            ({ note }, noteIndex) =>
+              Math.max(
+                ...note.getYs(),
+                ...(note.hasStem()
+                  ? [note.getStemExtents().baseY, note.getStemExtents().topY]
+                  : []),
+              ) +
+              (stemDirection === -1 &&
+              renderData[index].measure.notes[noteIndex].tupletId !== undefined
+                ? TUPLET_BOTTOM_CLEARANCE
+                : NOTATION_BOTTOM_CLEARANCE),
+          ),
+        ];
+      }),
+    );
   });
 
   return renderData;
@@ -199,8 +282,6 @@ function requiredMeasureWidth(
   measure: Measure,
   showTempo: boolean,
   stemDirection: StemDirection,
-  drumNameAid: boolean,
-  isRhythm: boolean,
 ): number {
   const headerOffset = staveHeaderOffset(
     new Stave(0, 0, TARGET_ROW_WIDTH),
@@ -214,15 +295,7 @@ function requiredMeasureWidth(
 
   return Math.max(
     MIN_MEASURE_WIDTH,
-    headerOffset +
-      (drumNameAid
-        ? AID_LEADING_PAD +
-          Math.max(
-            content,
-            isRhythm ? 0 : measure.notes.length * FILL_NOTE_WIDTH,
-          )
-        : content) +
-      MEASURE_TRAILING_PAD,
+    headerOffset + content + MEASURE_TRAILING_PAD,
   );
 }
 
@@ -510,10 +583,6 @@ function renderMeasure(
     .setContext(context)
     .draw();
 
-  if (drumNameAid) {
-    stave.setNoteStartX(stave.getNoteStartX() + AID_LEADING_PAD);
-  }
-
   const { voice, beams, tuplets, staveNotes } = buildVoice(
     measure,
     stemDirection,
@@ -586,7 +655,7 @@ function renderMeasure(
         const keys = staveNote.getKeys();
         const ys = staveNote.getYs();
 
-        elements.forEach((element, elementIndex) => {
+        (isRhythm ? elements : [elements[0]]).forEach((element) => {
           const text = document.createElementNS(
             'http://www.w3.org/2000/svg',
             'text',
@@ -595,9 +664,7 @@ function renderMeasure(
           const keyIndex = keys.findIndex(
             (key) => KEY_TO_ELEMENT[key] === element,
           );
-          const y = isRhythm
-            ? ys[keyIndex] ?? Math.min(...ys)
-            : fillLabelY - (elements.length - 1 - elementIndex) * 16;
+          const y = isRhythm ? ys[keyIndex] ?? Math.min(...ys) : fillLabelY;
           let lane = 0;
 
           if (isRhythm) {
@@ -615,20 +682,34 @@ function renderMeasure(
             text.setAttribute('dominant-baseline', 'central');
           }
 
+          const label = isRhythm ? DRUM_NAMES[element] : fillLabel(note.notes);
+          const rhythmX = x - 12 - lane * RHYTHM_LABEL_LANE_WIDTH;
+          const placeRight =
+            isRhythm && rhythmX < label.length * FILL_LABEL_CHAR_WIDTH;
+
           text.setAttribute(
             'x',
-            String(isRhythm ? x - 12 - lane * RHYTHM_LABEL_LANE_WIDTH : x),
+            String(
+              isRhythm
+                ? placeRight
+                  ? x + 12 + lane * RHYTHM_LABEL_LANE_WIDTH
+                  : rhythmX
+                : x,
+            ),
           );
           text.setAttribute('y', String(y));
-          text.setAttribute('text-anchor', isRhythm ? 'end' : 'middle');
-          text.setAttribute('font-size', '14');
+          text.setAttribute(
+            'text-anchor',
+            isRhythm ? (placeRight ? 'start' : 'end') : 'middle',
+          );
+          text.setAttribute('font-size', String(AID_LABEL_FONT_SIZE));
           text.setAttribute('font-family', 'sans-serif');
           text.setAttribute('font-weight', '600');
           text.setAttribute(
             'fill',
             isRhythm ? `var(--color-${element})` : '#000000',
           );
-          text.textContent = DRUM_NAMES[element];
+          text.textContent = label;
           group.appendChild(text);
         });
         svg.appendChild(group);
