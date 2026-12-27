@@ -52,6 +52,7 @@ const { MockAudioPlayer } = vi.hoisted(() => {
     isInitialised = false;
     startedAt = -1;
     offset = 0;
+    playbackSpeed = 1;
     start = vi.fn((offset = 0, startAt?: number) => {
       this.isInitialised = true;
       this.offset = offset;
@@ -61,7 +62,9 @@ const { MockAudioPlayer } = vi.hoisted(() => {
     pause = vi.fn();
     stop = vi.fn();
     setMasterVolume = vi.fn();
-    setPlaybackSpeed = vi.fn();
+    setPlaybackSpeed = vi.fn((speed: number) => {
+      this.playbackSpeed = speed;
+    });
     destroy = vi.fn();
 
     contextTimeForSongTime(songTime: number) {
@@ -601,5 +604,71 @@ describe('Engine', () => {
     expect(hasClass(loopStartNote, 'vf-note-hit')).toBe(true);
     expect(hasClass(preLoopNote, 'vf-note-hit')).toBe(false);
     expect(hasClass(postLoopNote, 'vf-note-hit')).toBe(false);
+  });
+
+  it('shifts the visual cursor without shifting judge timing for a visual offset', async () => {
+    const restNote = staveNote(['c/5'], true);
+    const { engine } = await setup({
+      renderData: [measureData(0, 1920, [rendered(0, restNote)])],
+    });
+    const cursorEl = document.createElement('div');
+
+    engine.setRendererRefs({ cursorEl, highlightEls: [] });
+    engine.timeStore.set(1);
+
+    expect(cursorEl.style.transform).toBe(
+      'translate3d(50px, 10px, 0) translateX(-50%)',
+    );
+
+    engine.setSettings({ playheadStyle: 'Cursor', visualOffsetMs: 200 });
+    expect(cursorEl.style.transform).toBe(
+      'translate3d(60px, 10px, 0) translateX(-50%)',
+    );
+
+    engine.setSettings({ playheadStyle: 'Cursor', visualOffsetMs: -200 });
+    expect(cursorEl.style.transform).toBe(
+      'translate3d(40px, 10px, 0) translateX(-50%)',
+    );
+  });
+
+  it('scales visual offset by playback speed and leaves judge timing unchanged', async () => {
+    const note = staveNote(['c/5']);
+    const restNote = staveNote(['c/5'], true);
+    const { engine, player } = await setup({
+      renderData: [
+        measureData(0, 1920, [rendered(0, restNote)]),
+        measureData(
+          1920,
+          3840,
+          [rendered(2400, note)],
+          [{ tick: 2400, isRest: false, notes: ['c/5'] } as Note],
+        ),
+      ],
+    });
+    const cursorEl = document.createElement('div');
+
+    engine.setRendererRefs({ cursorEl, highlightEls: [] });
+    engine.setMapping({ snare: ['midi:38'] });
+    engine.setSettings({ playheadStyle: 'Cursor', visualOffsetMs: 200 });
+    engine.setPlaybackSpeed(0.5);
+    engine.play();
+    await flush();
+
+    player.currentTime = 1.0;
+    advanceClockTo(player, 1.0);
+
+    const match = cursorEl.style.transform.match(/translate3d\(([\d.]+)px,/);
+
+    expect(Number(match?.[1])).toBeCloseTo(55, 5);
+
+    player.currentTime = 2.3;
+    advanceClockTo(player, 2.3);
+    emitInput('midi:38');
+    expect(hasClass(note, 'vf-note-hit')).toBe(false);
+
+    player.currentTime = 2.5;
+    advanceClockTo(player, 2.5);
+    emitInput('midi:38');
+    expect(hasClass(note, 'vf-note-hit')).toBe(true);
   });
 });

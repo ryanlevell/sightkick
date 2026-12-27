@@ -278,7 +278,7 @@ export class Transport {
     void this.beginPlayback(tick, startTime, generation);
   }
 
-  private get playbackSpeed(): number {
+  get playbackSpeed(): number {
     return this.speedPlayer?.playbackSpeed ?? 1;
   }
 
