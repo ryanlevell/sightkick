@@ -2,7 +2,7 @@ import { Measure, ParsedChart } from '../../../chart-parser/types';
 import { InputMapping, ScoreData } from '../../../types';
 import { secondsToTicks } from '../../../chart-parser/timing';
 import { TimeStore } from '../time-store';
-import { AudioPlayer } from '../audio-player/types';
+import { AudioPlayer, isSpeedControllable } from '../audio-player/types';
 import { playerFactoryForMode } from '../audio-player/factories';
 import { Transport } from './transport';
 import { Judge } from './judge';
@@ -52,7 +52,12 @@ export class Engine {
       },
       onEnded: () => this.handleEnded(),
       onError: options.onError,
-      onSeek: (tick) => this.judge.rewindTo(tick),
+      onSeek: (tick, playbackStart) => {
+        this.judge.rewindTo(tick);
+        this.renderer.seek(
+          !playbackStart && this.transport.getSnapshot().isPlaying,
+        );
+      },
     });
     this.timeUnsub = this.transport.timeStore.subscribe(this.handleFrame);
     this.transportUnsub = this.transport.subscribe(this.handleTransportChange);
@@ -176,10 +181,18 @@ export class Engine {
     );
 
     this.judge.setTick(tick);
-    this.renderer.render(chartTime, tick);
+    this.renderer.render(
+      chartTime,
+      tick,
+      this.transport.getSnapshot().isPlaying,
+      this.player && isSpeedControllable(this.player)
+        ? this.player.playbackSpeed
+        : 1,
+    );
   }
 
   dispose(): void {
+    this.renderer.stopRhythmLabel();
     this.timeUnsub();
     this.transportUnsub();
     this.inputUnsub();
@@ -192,7 +205,13 @@ export class Engine {
   };
 
   private handleTransportChange = (): void => {
-    this.judge.setEnabled(this.transport.getSnapshot().isPlaying);
+    const isPlaying = this.transport.getSnapshot().isPlaying;
+
+    this.judge.setEnabled(isPlaying);
+
+    if (!isPlaying) {
+      this.renderer.stopRhythmLabel();
+    }
   };
 
   private handleEnded(): void {

@@ -1,4 +1,5 @@
 import { ParsedChart, RenderData } from '../../../chart-parser/types';
+import { ticksToSeconds } from '../../../chart-parser/timing';
 import { PlayheadStyle } from '../../types';
 import { getCursorX, getNoteSvg } from './cursor-geometry';
 import {
@@ -37,6 +38,10 @@ export class GameRenderer {
   private coloredPos: NotePos | undefined;
   private activeEls: SVGElement[] = [];
   private filledEls = new Set<SVGElement>();
+  private rhythmLabel: SVGElement | undefined;
+  private rhythmTimer: ReturnType<typeof setTimeout> | undefined;
+  private lastLabelTick: number | undefined;
+  private skipLabelFrame = false;
 
   constructor(private isHit: IsHit) {}
 
@@ -68,10 +73,22 @@ export class GameRenderer {
     this.reset();
   }
 
-  render(chartTime: number, tick: number): void {
+  render(chartTime: number, tick: number, isPlaying = false, speed = 1): void {
     this.syncMeasure(tick);
     this.syncActiveNote(tick);
+    this.syncRhythmLabel(chartTime, tick, isPlaying, speed);
     this.updateCursor(chartTime);
+  }
+
+  seek(suppressNextFrame = true): void {
+    this.clearRhythmLabel();
+    this.lastLabelTick = undefined;
+    this.skipLabelFrame = suppressNextFrame;
+  }
+
+  stopRhythmLabel(): void {
+    this.clearRhythmLabel();
+    this.lastLabelTick = undefined;
   }
 
   paintHit(pos: NotePos, prefixes: string[]): void {
@@ -101,6 +118,7 @@ export class GameRenderer {
   }
 
   reset(): void {
+    this.stopRhythmLabel();
     this.measureIdx = -1;
     this.activePos = undefined;
     this.coloredPos = undefined;
@@ -113,6 +131,73 @@ export class GameRenderer {
       el.classList.remove(HIT_CLASS, MISSED_CLASS),
     );
     this.filledEls.clear();
+  }
+
+  private clearRhythmLabel(): void {
+    if (this.rhythmTimer !== undefined) {
+      clearTimeout(this.rhythmTimer);
+      this.rhythmTimer = undefined;
+    }
+
+    if (this.rhythmLabel) {
+      this.rhythmLabel.style.display = 'none';
+      this.rhythmLabel = undefined;
+    }
+  }
+
+  private syncRhythmLabel(
+    chartTime: number,
+    tick: number,
+    isPlaying: boolean,
+    speed: number,
+  ): void {
+    if (!isPlaying) {
+      this.stopRhythmLabel();
+
+      return;
+    }
+
+    const previousTick = this.lastLabelTick;
+
+    this.lastLabelTick = tick;
+
+    if (this.skipLabelFrame) {
+      this.skipLabelFrame = false;
+
+      return;
+    }
+
+    const pos = this.activePos;
+    const current = pos
+      ? this.renderData[pos.measureIdx]?.renderedNotes[pos.noteIdx]
+      : undefined;
+
+    if (
+      !current ||
+      !this.chart ||
+      (previousTick !== undefined &&
+        tick >= previousTick &&
+        current.tick <= previousTick) ||
+      chartTime -
+        ticksToSeconds(
+          current.tick,
+          this.chart.resolution,
+          this.chart.tempos,
+        ) >=
+        0.25 * speed
+    ) {
+      return;
+    }
+
+    this.clearRhythmLabel();
+
+    if (!current.rhythmLabel || current.note.isRest()) {
+      return;
+    }
+
+    this.rhythmLabel = current.rhythmLabel;
+    this.rhythmLabel.style.display = '';
+    this.rhythmTimer = setTimeout(() => this.clearRhythmLabel(), 250);
   }
 
   private syncMeasure(tick: number): void {

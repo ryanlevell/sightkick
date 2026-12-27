@@ -34,6 +34,8 @@ function escapeHtml(value: string): string {
 function selfContainedMusicHtml(vexflowContainer: HTMLElement): string {
   const clone = vexflowContainer.cloneNode(true) as HTMLElement;
 
+  clone.querySelectorAll('[data-drum-name-aid]').forEach((el) => el.remove());
+
   clone.querySelectorAll('svg').forEach((svg) => {
     const viewBox = svg.getAttribute('viewBox');
 

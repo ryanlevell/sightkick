@@ -16,6 +16,7 @@ interface UseSheetMusicParams {
   difficulty: Difficulty;
   showBarNumbers: boolean;
   enableColors: boolean;
+  drumNameAid: boolean;
   showTempo: boolean;
   stemDirection: StemDirection;
 }
@@ -36,6 +37,7 @@ export function useSheetMusic({
   difficulty,
   showBarNumbers,
   enableColors,
+  drumNameAid,
   showTempo,
   stemDirection,
 }: UseSheetMusicParams): UseSheetMusicResult {
@@ -89,9 +91,17 @@ export function useSheetMusic({
         enableColors,
         showTempo,
         stemDirection,
+        drumNameAid,
       ),
     );
-  }, [parsedMidi, showBarNumbers, enableColors, showTempo, stemDirection]);
+  }, [
+    parsedMidi,
+    showBarNumbers,
+    enableColors,
+    showTempo,
+    stemDirection,
+    drumNameAid,
+  ]);
 
   return {
     chart,

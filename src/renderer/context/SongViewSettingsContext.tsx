@@ -13,6 +13,8 @@ interface SongViewSettingsValue {
   setPlayheadStyle: (s: PlayheadStyle) => void;
   enableColors: boolean;
   setEnableColors: (v: boolean) => void;
+  drumNameAid: boolean;
+  setDrumNameAid: (v: boolean) => void;
   showBarNumbers: boolean;
   setShowBarNumbers: (v: boolean) => void;
   showTempo: boolean;
@@ -44,6 +46,10 @@ export function SongViewSettingsProvider({
     'settings.enableColors',
     true,
   );
+  const [drumNameAid, setDrumNameAid] = usePersisted(
+    'settings.drumNameAid',
+    false,
+  );
   const [showBarNumbers, setShowBarNumbers] = usePersisted(
     'settings.showBarNumbers',
     false,
@@ -72,6 +78,8 @@ export function SongViewSettingsProvider({
       setPlayheadStyle,
       enableColors,
       setEnableColors,
+      drumNameAid,
+      setDrumNameAid,
       showBarNumbers,
       setShowBarNumbers,
       showTempo,
@@ -90,6 +98,8 @@ export function SongViewSettingsProvider({
       setPlayheadStyle,
       enableColors,
       setEnableColors,
+      drumNameAid,
+      setDrumNameAid,
       showBarNumbers,
       setShowBarNumbers,
       showTempo,

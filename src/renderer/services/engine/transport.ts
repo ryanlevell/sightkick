@@ -34,7 +34,7 @@ export class Transport {
   private isDev: boolean;
   private onEndedCb: () => void;
   private onErrorCb: () => void;
-  private onSeekCb: (tick: number) => void;
+  private onSeekCb: (tick: number, playbackStart: boolean) => void;
   private chart: ParsedChart | undefined;
   private measures: Measure[] = [];
   private delaySeconds = 0;
@@ -271,7 +271,7 @@ export class Transport {
 
     const startTime = this.tickToTime(tick);
 
-    this.onSeekCb(tick);
+    this.onSeekCb(tick, true);
     this.setPosition(startTime);
     this.nextBeatIndex = this.firstBeatIndexAtOrAfter(startTime);
 
@@ -391,6 +391,7 @@ export class Transport {
           this.chart.resolution,
           this.chart.tempos,
         ),
+        false,
       );
     }
 

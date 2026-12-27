@@ -34,6 +34,8 @@ import { serializeMeasureToDsl } from '../../components/SheetMusic';
 import { AudioVolume } from '../../components/AudioVolume';
 import { GameMode } from '../../types';
 import { resolveModePolicy } from '../../modes';
+import { renderMusic } from '../../../chart-parser/renderer';
+import { SHEET_MUSIC_COLORS } from '../../constants';
 
 export function SongView() {
   const { difficulty, isDev } = useApp();
@@ -41,6 +43,7 @@ export function SongView() {
   const {
     playheadStyle,
     enableColors,
+    drumNameAid,
     showBarNumbers,
     showTempo,
     countIn,
@@ -71,6 +74,7 @@ export function SongView() {
     difficulty,
     showBarNumbers: isDev && showBarNumbers,
     enableColors,
+    drumNameAid,
     showTempo,
     stemDirection,
   });
@@ -175,13 +179,37 @@ export function SongView() {
       return;
     }
 
-    const html = buildSheetPdfHtml({
-      name: songData.name,
-      artist: songData.artist,
-      charter: songData.charter,
-      vexflowContainer: vexflowContainerRef.current,
-      elementColors: noteColors,
-    });
+    const exportContainer =
+      drumNameAid && parsedMidi ? document.createElement('div') : undefined;
+    let html: string;
+
+    try {
+      if (exportContainer && parsedMidi) {
+        exportContainer.style.cssText =
+          'position:fixed;left:-100000px;visibility:hidden;pointer-events:none';
+        document.body.appendChild(exportContainer);
+        renderMusic(
+          exportContainer,
+          parsedMidi,
+          SHEET_MUSIC_COLORS,
+          isDev && showBarNumbers,
+          enableColors,
+          showTempo,
+          stemDirection,
+        );
+      }
+
+      html = buildSheetPdfHtml({
+        name: songData.name,
+        artist: songData.artist,
+        charter: songData.charter,
+        vexflowContainer: exportContainer ?? vexflowContainerRef.current,
+        elementColors: noteColors,
+      });
+    } finally {
+      exportContainer?.remove();
+    }
+
     const fileName = `${songData.name} - ${songData.artist}.pdf`.replace(
       /[/\\:*?"<>|]/g,
       '-',
@@ -217,7 +245,19 @@ export function SongView() {
       }
     });
     window.electron.ipcRenderer.sendMessage('export-pdf', { html, fileName });
-  }, [vexflowContainerRef, songData, notification, noteColors]);
+  }, [
+    vexflowContainerRef,
+    songData,
+    notification,
+    noteColors,
+    drumNameAid,
+    parsedMidi,
+    isDev,
+    showBarNumbers,
+    enableColors,
+    showTempo,
+    stemDirection,
+  ]);
   const {
     controlHandlers: practiceControlHandlers,
     focusIndex,

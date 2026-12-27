@@ -47,6 +47,8 @@ export function SongViewSettings({
     setPlayheadStyle,
     enableColors,
     setEnableColors,
+    drumNameAid,
+    setDrumNameAid,
     showBarNumbers,
     setShowBarNumbers,
     showTempo,
@@ -114,7 +116,7 @@ export function SongViewSettings({
         </>
       )}
 
-      {enableColors && (
+      {(enableColors || drumNameAid) && (
         <Collapse
           size="small"
           items={[
@@ -179,6 +181,21 @@ export function SongViewSettings({
                     data-testid="setting-colors"
                     checked={enableColors}
                     onChange={setEnableColors}
+                  />
+                </div>
+
+                <Divider />
+
+                <div className="flex items-center justify-between gap-3">
+                  <SettingLabel
+                    label="Drum name aid (experimental)"
+                    tooltip="Flash drum names during grooves and show names above complex fills."
+                  />
+                  <Switch
+                    size="small"
+                    data-testid="setting-drum-name-aid"
+                    checked={drumNameAid}
+                    onChange={setDrumNameAid}
                   />
                 </div>
 

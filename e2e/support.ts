@@ -15,7 +15,7 @@ const ALBUM_PNG = Buffer.from(
   'base64',
 );
 
-function writeFixtureLibrary(): string {
+function writeFixtureLibrary(denseAidFixture = false): string {
   const libraryDir = mkdtempSync(path.join(tmpdir(), 'sightkick-library-'));
   const songDir = path.join(libraryDir, 'test-song');
 
@@ -53,14 +53,49 @@ function writeFixtureLibrary(): string {
       '[ExpertDrums]',
       '{',
       '  0 = N 0 0',
+      ...(denseAidFixture ? ['  240 = N 1 0'] : []),
       '  480 = N 1 0',
+      ...(denseAidFixture ? ['  720 = N 0 0'] : []),
       '  960 = N 0 0',
+      ...(denseAidFixture ? ['  1200 = N 1 0'] : []),
       '  1440 = N 1 0',
+      ...(denseAidFixture ? ['  1680 = N 0 0'] : []),
       '  1920 = N 0 0',
+      ...(denseAidFixture ? ['  2160 = N 1 0'] : []),
       '  2400 = N 2 0',
       '  2400 = N 66 0',
+      ...(denseAidFixture ? ['  2640 = N 0 0'] : []),
       '  2880 = N 0 0',
+      ...(denseAidFixture ? ['  3120 = N 1 0'] : []),
       '  3360 = N 1 0',
+      ...(denseAidFixture ? ['  3600 = N 0 0'] : []),
+      ...(denseAidFixture
+        ? [
+            ...Array.from(
+              { length: 16 },
+              (_, index) =>
+                `  ${3840 + index * 120} = N ${index % 2 ? 1 : 0} 0`,
+            ),
+            '  4320 = N 2 0',
+            '  4320 = N 66 0',
+            '  5760 = N 1 0',
+            '  5880 = N 1 0',
+            '  6000 = N 1 0',
+            '  6120 = N 1 0',
+            '  7200 = N 1 0',
+            '  7440 = N 1 0',
+            ...[7680, 9600].flatMap((start) => [
+              `  ${start} = N 0 0`,
+              `  ${start} = N 1 0`,
+              `  ${start} = N 2 0`,
+              `  ${start} = N 66 0`,
+              `  ${start + 480} = N 1 0`,
+              `  ${start + 480} = N 3 0`,
+              `  ${start + 960} = N 0 0`,
+              `  ${start + 1440} = N 1 0`,
+            ]),
+          ]
+        : []),
       '}',
       '',
     ].join('\n'),
@@ -81,9 +116,9 @@ function seedUserData(seed: Record<string, unknown>): string {
 }
 
 export async function launchApp(
-  options: { seedLibrary?: boolean } = {},
+  options: { seedLibrary?: boolean; denseAidFixture?: boolean } = {},
 ): Promise<Harness> {
-  const libraryDir = writeFixtureLibrary();
+  const libraryDir = writeFixtureLibrary(options.denseAidFixture);
   const userDataDir = seedUserData(
     options.seedLibrary ? { lastOpenedPath: libraryDir } : {},
   );

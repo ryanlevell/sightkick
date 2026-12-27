@@ -201,6 +201,38 @@ describe('playhead', () => {
 });
 
 describe('sheet appearance', () => {
+  it('enables the drum-name aid independently of notehead colors', async () => {
+    const view = setupSongView();
+
+    await view.loadSong();
+    view.openSettings();
+    view.openMoreSettings();
+    view.toggleSetting('colors');
+    view.toggleSetting('drum-name-aid');
+
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-drum-name-aid="rhythm"]'),
+      ).not.toBeNull();
+      expect(document.querySelector('.vf-note-uncolored')).not.toBeNull();
+    });
+    expect(localStorage.getItem('settings.drumNameAid')).toBe('true');
+    expect(screen.getByTestId('colors-dropdown')).toBeInTheDocument();
+
+    view.toggleSetting('colors');
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-drum-name-aid="rhythm"]'),
+      ).not.toBeNull();
+      expect(document.querySelector('.vf-note-snare')).not.toBeNull();
+    });
+
+    view.toggleSetting('drum-name-aid');
+    await waitFor(() => {
+      expect(document.querySelector('[data-drum-name-aid]')).toBeNull();
+    });
+  });
+
   it('renders drum-colored noteheads until colors are switched off in settings', async () => {
     const view = setupSongView();
 
@@ -452,6 +484,38 @@ describe('transport controls', () => {
 });
 
 describe('exporting a PDF', () => {
+  it('exports the normal layout without drum-name aids when enabled', async () => {
+    const view = setupSongView();
+
+    await view.loadSong();
+
+    const originalHeight = document
+      .querySelector('.vf-stave')!
+      .closest('svg')!
+      .getAttribute('height');
+
+    view.openSettings();
+    view.openMoreSettings();
+    view.toggleSetting('drum-name-aid');
+    await waitFor(() => {
+      expect(document.querySelector('[data-drum-name-aid]')).not.toBeNull();
+    });
+    view.clickTestId('export-pdf');
+
+    const request = view.ipc.sent.find((s) => s.channel === 'export-pdf');
+    const { html } = request!.args[0] as { html: string };
+    const exported = new DOMParser().parseFromString(html, 'text/html');
+    const exportedViewBox = exported
+      .querySelector('.music svg')!
+      .getAttribute('viewBox')!
+      .split(' ')
+      .map(Number);
+
+    expect(exported.querySelector('[data-drum-name-aid]')).toBeNull();
+    expect(exportedViewBox[3]).toBe(Number(originalHeight) + 100);
+    expect(document.querySelector('[data-drum-name-aid]')).not.toBeNull();
+  });
+
   it('sends the rendered sheet to main and reports success', async () => {
     const view = setupSongView();
 

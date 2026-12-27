@@ -49,6 +49,7 @@ export type ParsedChart = ReturnType<typeof parseChartFile>;
 export interface RenderedNote {
   tick: number;
   note: StaveNote;
+  rhythmLabel?: SVGElement;
   accents?: string[];
   ghosts?: string[];
 }

@@ -48,6 +48,7 @@ const { MockAudioPlayer } = vi.hoisted(() => {
     context = fakeContext();
     audioTracks: { name: string; setVolume: () => void }[] = [];
     currentTime = 0;
+    playbackSpeed = 1;
     duration = 100;
     isInitialised = false;
     startedAt = -1;
@@ -61,7 +62,9 @@ const { MockAudioPlayer } = vi.hoisted(() => {
     pause = vi.fn();
     stop = vi.fn();
     setMasterVolume = vi.fn();
-    setPlaybackSpeed = vi.fn();
+    setPlaybackSpeed = vi.fn((speed: number) => {
+      this.playbackSpeed = speed;
+    });
     destroy = vi.fn();
 
     contextTimeForSongTime(songTime: number) {
@@ -258,6 +261,27 @@ afterEach(() => {
 });
 
 describe('Engine', () => {
+  it('uses the practice player speed when timing rhythm-label flashes', async () => {
+    const note = rendered(0, staveNote(['c/5']));
+    const label = svgEl();
+
+    label.style.display = 'none';
+    note.rhythmLabel = label;
+
+    const { engine } = await setup({
+      renderData: [measureData(0, 1920, [note])],
+    });
+
+    engine.setPlaybackSpeed(2);
+    engine.playFromTick(0);
+    engine.timeStore.set(0.3);
+
+    expect(label.style.display).toBe('');
+    vi.advanceTimersByTime(250);
+    expect(label.style.display).toBe('none');
+    engine.dispose();
+  });
+
   it('delegates transport to playback and reflects state', async () => {
     const { engine, player } = await setup({
       renderData: [measureData(0, 1920, [])],
