@@ -171,13 +171,14 @@ export class Engine {
     }
 
     const chartTime = this.transport.timeStore.get() - this.delaySeconds;
+    const speed = this.transport.playbackSpeed;
     const visualTick = secondsToTicks(
       chartTime,
       this.chart.resolution,
       this.chart.tempos,
     );
     const judgeTick = secondsToTicks(
-      chartTime - this.hitOffsetSeconds,
+      chartTime - this.hitOffsetSeconds * speed,
       this.chart.resolution,
       this.chart.tempos,
     );

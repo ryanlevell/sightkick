@@ -309,7 +309,7 @@ export function SongViewSettings({
                 <div className="flex items-center justify-between gap-3">
                   <SettingLabel
                     label="Hit timing offset (ms)"
-                    tooltip="Shifts the center of the hit window without moving the cursor or music. Increase (+) if you have to hit notes early."
+                    tooltip="Positive values move the hit window later without moving the cursor or music. Increase (+) if input latency makes you hit early."
                   />
                   <div className="flex items-center gap-1">
                     <InputNumber
