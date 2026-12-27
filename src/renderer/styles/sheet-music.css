@@ -134,6 +134,18 @@
   fill: #a09890;
 }
 
+.strike-imprint {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2;
+  opacity: 0.55;
+}
+
+.strike-imprint path {
+  fill: none;
+  stroke-linecap: round;
+}
+
 .vf-note-rest path,
 .vf-note-uncolored path,
 .vf-note-pop path,

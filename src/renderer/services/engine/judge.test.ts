@@ -58,6 +58,30 @@ function setup(
 }
 
 describe('Judge', () => {
+  it('notifies only recorded false hits with the played drum key', () => {
+    const { engine } = setup(
+      {
+        measures: [measure([note(['e/5'], 480)])],
+        mapping: { snare: ['midi:38'], tom1: ['midi:48'] },
+      },
+      { tick: 480 },
+    );
+    const listener = vi.fn();
+    const unsubscribe = engine.onFalseHit(listener);
+
+    engine.handleInput(hit('midi:99'));
+    engine.handleInput(hit('midi:38', 0));
+    engine.handleInput(hit('midi:48'));
+    engine.handleInput(hit('midi:38'));
+    engine.handleInput(hit('midi:48'));
+    expect(listener.mock.calls).toEqual([['c/5'], ['e/5']]);
+    expect(engine.hitCount).toBe(1);
+    expect(engine.falseHitCount).toBe(2);
+    unsubscribe();
+    engine.handleInput(hit('midi:38'));
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
   it('registers a correct hit and notifies onHit with the matched position', () => {
     const { engine, onHit } = setup(
       { measures: [measure([note(['c/5'], 480)])] },

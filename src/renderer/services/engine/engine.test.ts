@@ -261,6 +261,190 @@ afterEach(() => {
 });
 
 describe('Engine', () => {
+  it('imprints only false strikes near notes at their actual chart time', async () => {
+    const { engine, onEnded, player } = await setup({
+      renderData: [
+        measureData(
+          0,
+          3840,
+          [rendered(960, staveNote(['e/5']))],
+          [{ tick: 960, isRest: false, notes: ['e/5'] } as Note],
+        ),
+      ],
+      mapping: { hihat: ['hat'], snare: ['snare'], tom1: ['tom'] },
+    });
+    const listener = vi.fn();
+
+    engine.subscribeImprints(listener);
+    engine.playFromTick(0);
+    engine.timeStore.set(0.49);
+    emitInput('hat');
+    expect(engine.getImprints()).toHaveLength(0);
+    engine.timeStore.set(0.5);
+    emitInput('hat');
+    engine.timeStore.set(0.8);
+    emitInput('hat');
+    engine.timeStore.set(1);
+    emitInput('snare');
+    emitInput('tom');
+    emitInput('tom');
+    emitInput('unknown');
+    emitInput('hat', 0);
+
+    expect(
+      engine.getImprints().map(({ tick, key }) => ({ tick, key })),
+    ).toEqual([
+      { tick: 480, key: 'g/5' },
+      { tick: 768, key: 'g/5' },
+      { tick: 960, key: 'c/5' },
+      { tick: 960, key: 'e/5' },
+    ]);
+    expect(listener).toHaveBeenCalledTimes(4);
+    player.onEnded();
+    expect(onEnded).toHaveBeenCalledWith({
+      hitNotes: 1,
+      falseHits: 5,
+      totalNotes: 1,
+    });
+    engine.dispose();
+  });
+
+  it('uses real playback time for proximity and keeps offsets out of placement', async () => {
+    const { engine } = await setup({
+      renderData: [
+        measureData(
+          0,
+          3840,
+          [rendered(960, staveNote(['e/5']))],
+          [{ tick: 960, isRest: false, notes: ['e/5'] } as Note],
+        ),
+      ],
+      mapping: { snare: ['snare'] },
+    });
+
+    engine.setPlaybackSpeed(0.5);
+    engine.setSettings({
+      playheadStyle: 'Cursor',
+      hitOffsetMs: 200,
+      visualOffsetMs: 300,
+    });
+    engine.playFromTick(0);
+    engine.timeStore.set(0.74);
+    emitInput('snare');
+    expect(engine.getImprints()).toHaveLength(0);
+    engine.timeStore.set(0.75);
+    emitInput('snare');
+    expect(engine.getImprints()[0]).toMatchObject({ tick: 720, key: 'c/5' });
+    engine.dispose();
+  });
+
+  it('measures proximity in seconds across tempo changes', async () => {
+    const chart = {
+      resolution: 480,
+      tempos: [
+        { tick: 0, beatsPerMinute: 120, msTime: 0 },
+        { tick: 480, beatsPerMinute: 60, msTime: 500 },
+      ],
+    } as unknown as ParsedChart;
+    const { engine } = await setup({
+      chart,
+      renderData: [
+        measureData(
+          0,
+          3840,
+          [rendered(960, staveNote(['e/5']))],
+          [{ tick: 960, isRest: false, notes: ['e/5'] } as Note],
+        ),
+      ],
+      mapping: { snare: ['snare'] },
+    });
+
+    engine.playFromTick(0);
+    engine.timeStore.set(0.99);
+    emitInput('snare');
+    engine.timeStore.set(1);
+    emitInput('snare');
+    expect(engine.getImprints()).toMatchObject([{ tick: 720, key: 'c/5' }]);
+    engine.dispose();
+  });
+
+  it('imprints late and velocity-rejected strikes and clears them for a fresh run', async () => {
+    const { engine, player } = await setup({
+      renderData: [
+        measureData(
+          0,
+          3840,
+          [rendered(960, staveNote(['c/5']))],
+          [
+            {
+              tick: 960,
+              isRest: false,
+              notes: ['c/5'],
+              accents: ['c/5'],
+            } as Note,
+          ],
+        ),
+      ],
+      mapping: { snare: ['snare'] },
+    });
+
+    engine.playFromTick(0);
+    engine.timeStore.set(1);
+    emitInput('snare', 70);
+    engine.timeStore.set(1.3);
+    emitInput('snare');
+    expect(engine.getImprints().map((i) => i.tick)).toEqual([960, 1248]);
+    player.onEnded();
+    engine.playFromTick(1920);
+    expect(engine.getImprints()).toHaveLength(0);
+    engine.dispose();
+  });
+
+  it('retains imprints on layout refresh and removes later ones on rewind and loop wrap', async () => {
+    const data = measureData(
+      0,
+      3840,
+      [rendered(960, staveNote(['e/5'])), rendered(2880, staveNote(['e/5']))],
+      [
+        { tick: 960, isRest: false, notes: ['e/5'] } as Note,
+        { tick: 2880, isRest: false, notes: ['e/5'] } as Note,
+      ],
+    );
+    const context = {
+      chart: CHART,
+      measures: [data.measure],
+      renderData: [data],
+      delaySeconds: 0,
+      minDurationSeconds: 0,
+      countInEnabled: false,
+      mapping: { snare: ['snare'] },
+    };
+    const { engine } = await setup(context);
+
+    engine.playFromTick(0);
+    engine.timeStore.set(1);
+    emitInput('snare');
+    engine.timeStore.set(3);
+    emitInput('snare');
+    engine.setContext({ ...context, renderData: [{ ...data }] });
+    expect(engine.getImprints()).toHaveLength(2);
+    engine.seekSeconds(2);
+    expect(engine.getImprints().map((i) => i.tick)).toEqual([960]);
+    engine.setLoopRegion({ startTick: 1920, endTick: 3840 });
+    engine.timeStore.set(3);
+    emitInput('snare');
+    expect(engine.getImprints()).toHaveLength(2);
+    engine.timeStore.set(3.9);
+    engine.timeStore.set(2.1);
+    expect(engine.getImprints().map((i) => i.tick)).toEqual([960]);
+    engine.setContext({
+      ...context,
+      measures: [{ ...data.measure }],
+    });
+    expect(engine.getImprints()).toHaveLength(0);
+    engine.dispose();
+  });
+
   it('delegates transport to playback and reflects state', async () => {
     const { engine, player } = await setup({
       renderData: [measureData(0, 1920, [])],

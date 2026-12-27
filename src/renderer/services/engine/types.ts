@@ -37,6 +37,12 @@ export interface EngineSettings {
 
 export type JudgeHitHandler = (pos: NotePos, prefixes: string[]) => void;
 
+export interface StrikeImprint {
+  id: number;
+  tick: number;
+  key: string;
+}
+
 export interface JudgeContext {
   chart: ParsedChart | undefined;
   measures: Measure[];

@@ -1,7 +1,8 @@
 import { Measure, ParsedChart } from '../../../chart-parser/types';
 import { InputMapping, ScoreData } from '../../../types';
-import { secondsToTicks } from '../../../chart-parser/timing';
+import { secondsToTicks, ticksToSeconds } from '../../../chart-parser/timing';
 import { TimeStore } from '../time-store';
+import { lowerBound } from '../../helpers';
 import { AudioPlayer } from '../audio-player/types';
 import { playerFactoryForMode } from '../audio-player/factories';
 import { Transport } from './transport';
@@ -14,6 +15,7 @@ import {
   EngineSettings,
   LoopRegion,
   PlaybackSnapshot,
+  StrikeImprint,
 } from './types';
 
 export class Engine {
@@ -34,6 +36,13 @@ export class Engine {
   private transportUnsub: () => void;
   private inputUnsub: () => void;
   private hitUnsub: () => void;
+  private falseHitUnsub: () => void;
+  private imprints: StrikeImprint[] = [];
+  private imprintListeners = new Set<() => void>();
+  private nextImprintId = 0;
+  private loopRegion: LoopRegion | undefined;
+  private previousChartTick: number | undefined;
+  private noteTimes: { tick: number; time: number }[] = [];
 
   constructor(options: EngineOptions) {
     this.onEndedCb = options.onEnded;
@@ -56,6 +65,19 @@ export class Engine {
       onError: options.onError,
       onSeek: (tick, playbackStart) => {
         this.judge.rewindTo(tick);
+
+        const snapshot = this.transport.getSnapshot();
+
+        if (playbackStart && (!snapshot.isStarted || snapshot.isEnded)) {
+          this.clearImprints();
+        } else if (
+          this.previousChartTick !== undefined &&
+          tick <= this.previousChartTick
+        ) {
+          this.rewindImprints(tick);
+        }
+
+        this.previousChartTick = undefined;
         this.renderer.seek(
           !playbackStart && this.transport.getSnapshot().isPlaying,
         );
@@ -69,6 +91,9 @@ export class Engine {
     this.hitUnsub = this.judge.onHit((pos, prefixes) =>
       this.renderer.paintHit(pos, prefixes),
     );
+    this.falseHitUnsub = this.judge.onFalseHit((key) =>
+      this.recordImprint(key),
+    );
   }
 
   get timeStore(): TimeStore {
@@ -80,11 +105,51 @@ export class Engine {
 
   getSnapshot = (): PlaybackSnapshot => this.transport.getSnapshot();
 
+  subscribeImprints = (listener: () => void): (() => void) => {
+    this.imprintListeners.add(listener);
+
+    return () => {
+      this.imprintListeners.delete(listener);
+    };
+  };
+
+  getImprints = (): StrikeImprint[] => this.imprints;
+
   setContext(context: EngineContext): void {
+    const chartChanged =
+      this.chart !== context.chart ||
+      this.measures.length !== context.measures.length ||
+      this.measures.some(
+        (measure, index) => measure !== context.measures[index],
+      );
+
+    if (chartChanged) {
+      this.clearImprints();
+      this.previousChartTick = undefined;
+    }
+
     this.chart = context.chart;
     this.measures = context.measures;
     this.delaySeconds = context.delaySeconds;
     this.mapping = context.mapping;
+
+    if (chartChanged) {
+      this.noteTimes = context.chart
+        ? context.measures
+            .flatMap((measure) => measure.notes)
+            .filter((note) => !note.isRest)
+            .map((note) => ({
+              tick: note.tick,
+              time: ticksToSeconds(
+                note.tick,
+                context.chart!.resolution,
+                context.chart!.tempos,
+              ),
+            }))
+            .sort((a, b) => a.tick - b.tick)
+        : [];
+    }
+
     this.renderer.setContext({
       chart: context.chart,
       renderData: context.renderData,
@@ -136,6 +201,7 @@ export class Engine {
   }
 
   setLoopRegion(region: LoopRegion | undefined): void {
+    this.loopRegion = region;
     this.judge.setLoopRegion(region);
     this.transport.setLoopRegion(region);
   }
@@ -190,7 +256,21 @@ export class Engine {
       this.chart.resolution,
       this.chart.tempos,
     );
+    const chartTick = secondsToTicks(
+      chartTime,
+      this.chart.resolution,
+      this.chart.tempos,
+    );
 
+    if (
+      this.loopRegion &&
+      this.previousChartTick !== undefined &&
+      chartTick < this.previousChartTick
+    ) {
+      this.rewindImprints(this.loopRegion.startTick);
+    }
+
+    this.previousChartTick = chartTick;
     this.judge.setTick(judgeTick);
     this.renderer.render(
       visualTime,
@@ -206,7 +286,81 @@ export class Engine {
     this.transportUnsub();
     this.inputUnsub();
     this.hitUnsub();
+    this.falseHitUnsub();
+    this.imprintListeners.clear();
     this.transport.dispose();
+  }
+
+  private recordImprint(key: string): void {
+    const chart = this.chart;
+
+    if (!chart) {
+      return;
+    }
+
+    const time = this.transport.timeStore.get() - this.delaySeconds;
+    const tick = secondsToTicks(time, chart.resolution, chart.tempos);
+    const loop = this.loopRegion;
+    const loopStart = loop
+      ? ticksToSeconds(loop.startTick, chart.resolution, chart.tempos)
+      : 0;
+    const loopEnd = loop
+      ? ticksToSeconds(loop.endTick, chart.resolution, chart.tempos)
+      : 0;
+    const span = loopEnd - loopStart;
+    const window = 0.5 * this.transport.playbackSpeed + 1e-9;
+    const hasNoteNear = (target: number) => {
+      let index = lowerBound(
+        this.noteTimes.length,
+        (i) => this.noteTimes[i].time >= target - window,
+      );
+
+      while (
+        index < this.noteTimes.length &&
+        this.noteTimes[index].time <= target + window
+      ) {
+        const note = this.noteTimes[index];
+
+        if (
+          !loop ||
+          (note.tick >= loop.startTick && note.tick < loop.endTick)
+        ) {
+          return true;
+        }
+
+        index += 1;
+      }
+
+      return false;
+    };
+    const near =
+      hasNoteNear(time) ||
+      (loop &&
+        span > 0 &&
+        (hasNoteNear(time - span) || hasNoteNear(time + span)));
+
+    if (
+      !near ||
+      !this.measures.some((m) => tick >= m.startTick && tick < m.endTick)
+    ) {
+      return;
+    }
+
+    this.imprints = [...this.imprints, { id: this.nextImprintId++, tick, key }];
+    this.imprintListeners.forEach((listener) => listener());
+  }
+
+  private rewindImprints(tick: number): void {
+    const retained = this.imprints.filter((imprint) => imprint.tick < tick);
+
+    if (retained.length !== this.imprints.length) {
+      this.imprints = retained;
+      this.imprintListeners.forEach((listener) => listener());
+    }
+  }
+
+  private clearImprints(): void {
+    this.rewindImprints(-Infinity);
   }
 
   private handleFrame = (): void => {
