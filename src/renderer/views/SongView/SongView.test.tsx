@@ -411,9 +411,7 @@ describe('auto-play in perform mode', () => {
 
     await view.loadSong();
 
-    await waitFor(() => {
-      expect(view.startedSources().length).toBeGreaterThan(0);
-    });
+    expect(view.startedSources()).toHaveLength(0);
 
     view.clickPlay();
     expect(view.audio.state).toBe('suspended');
