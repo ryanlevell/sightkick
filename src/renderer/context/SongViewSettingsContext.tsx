@@ -87,7 +87,7 @@ export function SongViewSettingsProvider({
   );
   const [autoPlayPerform, setAutoPlayPerform] = usePersisted(
     'settings.autoPlayPerform',
-    true,
+    false,
   );
 
   useEffect(() => {
