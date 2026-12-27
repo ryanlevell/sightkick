@@ -356,7 +356,11 @@ export function SongView() {
 
         <Button
           type="primary"
-          icon={<FontAwesomeIcon icon={isPlaying ? faPause : faPlay} />}
+          icon={
+            <FontAwesomeIcon
+              icon={isPlaying || isCounting ? faPause : faPlay}
+            />
+          }
           loading={audioLoading}
           data-testid="play-toggle"
           onClick={() => {

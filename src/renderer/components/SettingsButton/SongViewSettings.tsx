@@ -327,8 +327,8 @@ export function SongViewSettings({
 
                 <div className="flex items-center justify-between gap-3">
                   <SettingLabel
-                    label="Visual offset (ms)"
-                    tooltip="Shifts the cursor and active note relative to the audio to compensate for TV or display lag. Increase (+) if the cursor arrives after the beat."
+                    label="Display offset (ms)"
+                    tooltip="Shifts the cursor and active note relative to the audio to compensate for display lag. Positive values advance the visuals without changing audio or hit timing."
                   />
                   <div className="flex items-center gap-1">
                     <InputNumber
@@ -368,8 +368,8 @@ export function SongViewSettings({
 
                 <div className="flex items-center justify-between gap-3">
                   <SettingLabel
-                    label="Hit timing offset (ms)"
-                    tooltip="Shifts the center of the hit window without moving the cursor or music. Increase (+) if you have to hit notes early."
+                    label="Audio offset (ms)"
+                    tooltip="Adjusts hit timing to compensate for audio or input latency. Positive values move the hit window later; the music and display do not move."
                   />
                   <div className="flex items-center gap-1">
                     <InputNumber
