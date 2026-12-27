@@ -314,6 +314,7 @@ function SheetHarness({
       renderData={renderData}
       vexflowContainerRef={containerRef}
       enableColors={true}
+      showMissedStrikes={true}
       showReference={false}
       isDev={false}
       zoom={1}

@@ -43,6 +43,7 @@ export function SongView() {
   const {
     playheadStyle,
     enableColors,
+    showMissedStrikes,
     drumNameAid,
     showBarNumbers,
     showTempo,
@@ -537,6 +538,7 @@ export function SongView() {
               isDev={isDev}
               zoom={zoom}
               enableColors={enableColors}
+              showMissedStrikes={showMissedStrikes}
               showReference={showReference}
               vexflowContainerRef={vexflowContainerRef}
               onSelectMeasure={(measure, event) => {

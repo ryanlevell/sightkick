@@ -13,6 +13,8 @@ interface SongViewSettingsValue {
   setPlayheadStyle: (s: PlayheadStyle) => void;
   enableColors: boolean;
   setEnableColors: (v: boolean) => void;
+  showMissedStrikes: boolean;
+  setShowMissedStrikes: (v: boolean) => void;
   drumNameAid: boolean;
   setDrumNameAid: (v: boolean) => void;
   showBarNumbers: boolean;
@@ -50,6 +52,10 @@ export function SongViewSettingsProvider({
   );
   const [enableColors, setEnableColors] = usePersisted(
     'settings.enableColors',
+    true,
+  );
+  const [showMissedStrikes, setShowMissedStrikes] = usePersisted(
+    'settings.showMissedStrikes',
     true,
   );
   const [drumNameAid, setDrumNameAid] = usePersisted(
@@ -96,6 +102,8 @@ export function SongViewSettingsProvider({
       setPlayheadStyle,
       enableColors,
       setEnableColors,
+      showMissedStrikes,
+      setShowMissedStrikes,
       drumNameAid,
       setDrumNameAid,
       showBarNumbers,
@@ -122,6 +130,8 @@ export function SongViewSettingsProvider({
       setPlayheadStyle,
       enableColors,
       setEnableColors,
+      showMissedStrikes,
+      setShowMissedStrikes,
       drumNameAid,
       setDrumNameAid,
       showBarNumbers,

@@ -32,6 +32,7 @@ export interface SheetMusicProps {
   onPracticeRangeChange?: (range?: PracticeRange) => void;
   onSelectMeasure: (measure: Measure, event: MouseEvent) => void;
   enableColors: boolean;
+  showMissedStrikes: boolean;
   showReference: boolean;
   zoom: number;
 }
@@ -50,6 +51,7 @@ export function SheetMusic({
   onSelectMeasure,
   showReference,
   enableColors,
+  showMissedStrikes,
   zoom,
 }: SheetMusicProps) {
   const cursorRef = useRef<HTMLDivElement>(null);
@@ -238,11 +240,13 @@ export function SheetMusic({
             className="min-w-max pointer-events-none **:pointer-events-none"
           />
           {measureHighlights}
-          <StrikeImprints
-            engine={engine}
-            renderData={renderData}
-            enableColors={enableColors}
-          />
+          {showMissedStrikes && (
+            <StrikeImprints
+              engine={engine}
+              renderData={renderData}
+              enableColors={enableColors}
+            />
+          )}
           <div
             ref={cursorRef}
             data-testid="playhead-cursor"

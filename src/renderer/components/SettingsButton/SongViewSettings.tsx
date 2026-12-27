@@ -47,6 +47,8 @@ export function SongViewSettings({
     setPlayheadStyle,
     enableColors,
     setEnableColors,
+    showMissedStrikes,
+    setShowMissedStrikes,
     drumNameAid,
     setDrumNameAid,
     showBarNumbers,
@@ -187,6 +189,21 @@ export function SongViewSettings({
                     data-testid="setting-colors"
                     checked={enableColors}
                     onChange={setEnableColors}
+                  />
+                </div>
+
+                <Divider />
+
+                <div className="flex items-center justify-between gap-3">
+                  <SettingLabel
+                    label="Show missed strikes"
+                    tooltip="Show translucent notes where incorrect strikes were played."
+                  />
+                  <Switch
+                    size="small"
+                    data-testid="setting-missed-strikes"
+                    checked={showMissedStrikes}
+                    onChange={setShowMissedStrikes}
                   />
                 </div>
 

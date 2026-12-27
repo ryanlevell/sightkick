@@ -201,6 +201,43 @@ describe('playhead', () => {
 });
 
 describe('sheet appearance', () => {
+  it.each(['perform', 'practice'])(
+    'toggles missed strikes without changing the recorded feedback in %s mode',
+    async (mode) => {
+      const view = setupSongView({
+        route: `/song-1?gameMode=${mode}`,
+        settings: { countIn: false },
+        keyboard: { kit: { kick: ['keyboard:KeyK'] } },
+      });
+
+      await view.loadSong();
+      view.clickPlay();
+      await view.pressKey('KeyK');
+      expect(screen.getAllByTestId('strike-imprint')).toHaveLength(1);
+      view.openSettings();
+      view.openMoreSettings();
+      view.toggleSetting('missed-strikes');
+      expect(screen.queryByTestId('strike-imprint')).not.toBeInTheDocument();
+      expect(localStorage.getItem('settings.showMissedStrikes')).toBe('false');
+      view.toggleSetting('missed-strikes');
+      expect(screen.getAllByTestId('strike-imprint')).toHaveLength(1);
+      expect(localStorage.getItem('settings.showMissedStrikes')).toBe('true');
+    },
+  );
+
+  it('restores the saved missed-strike visibility setting', async () => {
+    const view = setupSongView({ settings: { showMissedStrikes: false } });
+
+    await view.loadSong();
+    expect(screen.queryByTestId('strike-imprints')).not.toBeInTheDocument();
+    view.openSettings();
+    view.openMoreSettings();
+    expect(screen.getByTestId('setting-missed-strikes')).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+  });
+
   it('enables the drum-name aid independently of notehead colors', async () => {
     const view = setupSongView();
 
