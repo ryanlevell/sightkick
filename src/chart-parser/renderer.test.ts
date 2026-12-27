@@ -167,7 +167,7 @@ describe('renderMusic', () => {
     expect(rhythm.querySelector('text')?.getAttribute('fill')).toBe(
       'var(--color-snare)',
     );
-    expect(fill.textContent).toBe('Hi-Hat');
+    expect(fill.textContent).toBe('HH');
     expect(fill.querySelector('text')?.getAttribute('fill')).toBe('#000000');
     expect(data[0].renderedNotes[0].rhythmLabel).toBe(rhythm);
     expect(data[1].renderedNotes[0].rhythmLabel).toBeDefined();
@@ -222,6 +222,15 @@ describe('renderMusic', () => {
       const tom2 = labels.find((label) => label.textContent === 'Tom 2')!;
 
       expect(snare.getAttribute('x')).not.toBe(tom2.getAttribute('x'));
+
+      for (const label of labels) {
+        const x = Number(label.getAttribute('x'));
+        const width = (label.textContent?.length ?? 0) * 10;
+
+        expect(
+          label.getAttribute('text-anchor') === 'end' ? x - width : x,
+        ).toBeGreaterThanOrEqual(0);
+      }
     },
   );
 
@@ -288,6 +297,226 @@ describe('renderMusic', () => {
     expect(ys[0]).toBe(ys[1]);
     expect(data[0].yOffset).toBe(data[1].yOffset);
     expect(data[2].yOffset).toBeGreaterThan(data[0].yOffset);
+  });
+
+  it.each([false, true])(
+    'keeps normal horizontal note positions with drum aid (fill: %s)',
+    (fill) => {
+      const measures = Array.from({ length: 4 }, (_, index) =>
+        measure(
+          Array.from({ length: 16 }, (_unused, position) =>
+            note({
+              tick: index * 768 + position * 48,
+              duration: '16',
+              notes: fill
+                ? ['f/4', 'a/4', ['c/5', 'd/5', 'e/5', 'g/5/x2'][index]]
+                : ['c/5'],
+            }),
+          ),
+          {
+            startTick: index * 768,
+            endTick: (index + 1) * 768,
+            hasClef: index === 0,
+            sigChange: index === 0,
+          },
+        ),
+      );
+      const div = container();
+      const unaided = renderMusic(div, song(measures), COLORS);
+      const aided = renderMusic(
+        div,
+        song(measures),
+        COLORS,
+        true,
+        false,
+        true,
+        -1,
+        true,
+      );
+
+      if (fill) {
+        expect(div.querySelector('[data-drum-name-aid="fill"]')).not.toBeNull();
+      } else {
+        expect(
+          div.querySelector('[data-drum-name-aid="rhythm"]'),
+        ).not.toBeNull();
+      }
+
+      aided.forEach((entry, index) => {
+        expect(entry.stave.getX()).toBe(unaided[index].stave.getX());
+        expect(entry.stave.getWidth()).toBe(unaided[index].stave.getWidth());
+        expect(
+          entry.renderedNotes.map((rendered) => rendered.note.getAbsoluteX()),
+        ).toEqual(
+          unaided[index].renderedNotes.map((rendered) =>
+            rendered.note.getAbsoluteX(),
+          ),
+        );
+      });
+    },
+  );
+
+  it('separates adjacent fill labels without moving the notes', () => {
+    const div = container();
+    const notes = Array.from({ length: 16 }, (_, position) =>
+      note({
+        tick: position * 48,
+        duration: '16',
+        notes: ['f/4', 'a/4', 'c/5', 'd/5', 'e/5', 'g/5/x2'],
+      }),
+    );
+
+    renderMusic(
+      div,
+      song([measure(notes, { hasClef: false, sigChange: false })]),
+      COLORS,
+      false,
+      false,
+      false,
+      -1,
+      true,
+    );
+
+    const labels = Array.from(
+      div.querySelectorAll('[data-drum-name-aid="fill"] text'),
+      (label) => ({
+        x: Number(label.getAttribute('x')),
+        y: Number(label.getAttribute('y')),
+        width: (label.textContent?.length ?? 0) * 10 + 4,
+      }),
+    );
+
+    expect(labels).toHaveLength(notes.length);
+    labels.forEach((label, index) => {
+      expect(label.x - (label.width - 4) / 2).toBeGreaterThanOrEqual(0);
+      labels.slice(0, index).forEach((other) => {
+        expect(
+          Math.abs(label.x - other.x) >= (label.width + other.width) / 2 ||
+            Math.abs(label.y - other.y) >= 16,
+        ).toBe(true);
+      });
+    });
+  });
+
+  it.each([-1, 1] as const)(
+    'keeps rhythm rows as compact as unaided rows with stem direction %s',
+    (stemDirection) => {
+      const measures = Array.from({ length: 4 }, (_, index) =>
+        measure(
+          [note({ notes: ['f/4', 'a/4', 'c/5', 'd/5'], tick: index * 768 })],
+          { startTick: index * 768, endTick: (index + 1) * 768 },
+        ),
+      );
+      const div = container();
+      const unaided = renderMusic(
+        div,
+        song(measures),
+        COLORS,
+        false,
+        false,
+        false,
+        stemDirection,
+      );
+      const aided = renderMusic(
+        div,
+        song(measures),
+        COLORS,
+        false,
+        false,
+        false,
+        stemDirection,
+        true,
+      );
+
+      expect(div.querySelector('[data-drum-name-aid="fill"]')).toBeNull();
+      expect(aided[2].yOffset - aided[0].yOffset).toBe(
+        unaided[2].yOffset - unaided[0].yOffset,
+      );
+    },
+  );
+
+  it.each([-1, 1] as const)(
+    'keeps compact fill labels clear of the previous row with stem direction %s',
+    (stemDirection) => {
+      const measures = Array.from({ length: 6 }, (_, index) =>
+        measure(
+          index === 2
+            ? [0, 48, 96, 144].map((tick) =>
+                note({
+                  notes: ['f/4', 'a/4', 'c/5', 'd/5'],
+                  duration: '16',
+                  tick: index * 768 + tick,
+                }),
+              )
+            : [note({ tick: index * 768 })],
+          {
+            startTick: index * 768,
+            endTick: (index + 1) * 768,
+            hasClef: index === 0,
+            sigChange: index === 0,
+          },
+        ),
+      );
+      const div = container();
+      const data = renderMusic(
+        div,
+        song(measures),
+        COLORS,
+        false,
+        false,
+        false,
+        stemDirection,
+        true,
+      );
+      const rows = Array.from(div.children) as HTMLDivElement[];
+      const label = rows[1].querySelector('[data-drum-name-aid="fill"] text')!;
+      const padding = parseFloat(rows[1].style.paddingTop);
+      const labelTop = data[2].yOffset + Number(label.getAttribute('y')) - 14;
+      const previousNote = data[0].renderedNotes[0].note;
+      const previousBottom =
+        data[0].yOffset +
+        Math.max(...previousNote.getYs(), previousNote.getStemExtents().baseY);
+
+      expect(label.textContent).toBe('K 3 S 2');
+      expect(label.parentElement?.querySelectorAll('text')).toHaveLength(1);
+      expect(padding).toBeLessThanOrEqual(32);
+      expect(labelTop).toBeGreaterThanOrEqual(previousBottom + 8);
+      expect(data[2].yOffset).toBe(parseFloat(rows[0].style.height) + padding);
+      expect(data[4].yOffset - data[2].yOffset).toBe(130);
+      expect(parseFloat(rows[1].style.height)).toBe(130 + padding);
+    },
+  );
+
+  it('keeps first-row fill labels inside the sheet', () => {
+    const div = container();
+    const data = renderMusic(
+      div,
+      song([
+        measure(
+          [0, 48, 96, 144].map((tick) =>
+            note({
+              notes: ['f/4', 'a/4', 'c/5', 'd/5'],
+              duration: '16',
+              tick,
+            }),
+          ),
+        ),
+      ]),
+      COLORS,
+      false,
+      false,
+      false,
+      1,
+      true,
+    );
+    const label = div.querySelector('[data-drum-name-aid="fill"] text')!;
+
+    expect(
+      data[0].yOffset + Number(label.getAttribute('y')) - 14,
+    ).toBeGreaterThanOrEqual(0);
+    expect(
+      parseFloat((div.firstElementChild as HTMLElement).style.paddingTop),
+    ).toBe(data[0].yOffset);
   });
 
   it.each([false, true])(

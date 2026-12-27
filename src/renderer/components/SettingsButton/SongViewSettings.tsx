@@ -195,7 +195,7 @@ export function SongViewSettings({
                 <div className="flex items-center justify-between gap-3">
                   <SettingLabel
                     label="Drum name aid (experimental)"
-                    tooltip="Flash drum names during grooves and show names above complex fills."
+                    tooltip="Flash drum names during grooves. Fill labels: K = kick, S = snare, HH = hi-hat, R = ride, C = crash, 1/2/3 = toms."
                   />
                   <Switch
                     size="small"
