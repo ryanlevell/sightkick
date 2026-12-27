@@ -17,6 +17,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faRepeat, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { IconButton } from '../IconButton';
 import { getScrollParent } from '../../services/engine/helpers';
+import { StrikeImprints } from './StrikeImprints';
 
 export interface SheetMusicProps {
   engine: Engine | undefined;
@@ -237,6 +238,11 @@ export function SheetMusic({
             className="min-w-max pointer-events-none **:pointer-events-none"
           />
           {measureHighlights}
+          <StrikeImprints
+            engine={engine}
+            renderData={renderData}
+            enableColors={enableColors}
+          />
           <div
             ref={cursorRef}
             data-testid="playhead-cursor"

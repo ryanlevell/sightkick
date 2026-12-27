@@ -35,6 +35,12 @@ export interface EngineSettings {
 
 export type JudgeHitHandler = (pos: NotePos, prefixes: string[]) => void;
 
+export interface StrikeImprint {
+  id: number;
+  tick: number;
+  key: string;
+}
+
 export interface JudgeContext {
   chart: ParsedChart | undefined;
   measures: Measure[];
@@ -107,5 +113,5 @@ export interface TransportOptions {
   createPlayer: AudioPlayerFactory;
   onEnded: () => void;
   onError: () => void;
-  onSeek?: (tick: number) => void;
+  onSeek?: (tick: number, playbackStart: boolean) => void;
 }

@@ -88,6 +88,7 @@ test.describe('seeded library', () => {
     const sheet = page.locator('svg').first();
 
     await expect(sheet).toBeVisible();
+    await expect(page.getByTestId('strike-imprints')).toBeAttached();
     await expect
       .poll(async () => page.locator('svg path').count(), { timeout: 30_000 })
       .toBeGreaterThan(0);

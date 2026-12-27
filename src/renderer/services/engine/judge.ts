@@ -30,6 +30,7 @@ export class Judge {
   private hitTotal = 0;
   private falseHitTicks: number[] = [];
   private hitListeners = new Set<JudgeHitHandler>();
+  private falseHitListeners = new Set<(key: string) => void>();
 
   setContext(context: JudgeContext): void {
     const chartChanged = this.chart !== context.chart;
@@ -96,6 +97,14 @@ export class Judge {
 
     return () => {
       this.hitListeners.delete(listener);
+    };
+  }
+
+  onFalseHit(listener: (key: string) => void): () => void {
+    this.falseHitListeners.add(listener);
+
+    return () => {
+      this.falseHitListeners.delete(listener);
     };
   }
 
@@ -223,12 +232,17 @@ export class Judge {
     return entry !== undefined && entry.tick <= tick + toleranceTicks;
   }
 
-  private maybeRecordFalseHit(tick: number, toleranceTicks: number): void {
+  private maybeRecordFalseHit(
+    tick: number,
+    toleranceTicks: number,
+    key: string,
+  ): void {
     if (
       !this.isInSilentRegion(tick) ||
       this.hasScoreableNoteNear(tick, toleranceTicks)
     ) {
       this.falseHitTicks.push(tick);
+      this.falseHitListeners.forEach((listener) => listener(key));
     }
   }
 
@@ -294,7 +308,7 @@ export class Judge {
     }
 
     if (!bestNote || !bestPos) {
-      this.maybeRecordFalseHit(tick, toleranceTicks);
+      this.maybeRecordFalseHit(tick, toleranceTicks, [...expectedPrefixes][0]);
 
       return;
     }
@@ -324,7 +338,7 @@ export class Judge {
       );
 
     if (newPrefixes.length === 0) {
-      this.maybeRecordFalseHit(tick, toleranceTicks);
+      this.maybeRecordFalseHit(tick, toleranceTicks, [...expectedPrefixes][0]);
 
       return;
     }
